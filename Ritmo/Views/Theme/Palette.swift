@@ -15,8 +15,10 @@ enum Palette {
     static let tint = Color(light: 0xF3F4FA, dark: 0x1F2230)
     static let line = Color(light: 0xE3E6F0, dark: 0x262938)
     static let dashedLine = Color(light: 0xB9C6FF, dark: 0x3A4590)
-    /// Azul-céu claro: caminhada na barra de intervalos.
-    static let sky = Color(light: 0xB9C6FF, dark: 0x3A4590)
+    /// Barra de intervalos: corrida e caminhada com pelo menos 3:1 entre si nos dois modos.
+    /// No escuro a corrida fica mais clara que a marca para se destacar do fundo.
+    static let intervalRun = Color(light: 0x4B5BE0, dark: 0x8E9CFF)
+    static let sky = Color(light: 0xC0CBFF, dark: 0x3A4590)
 
     // Texto
     static let ink = Color(light: 0x14161F, dark: 0xF2F3F8)
@@ -27,12 +29,13 @@ enum Palette {
     static let accentText = Color(light: 0x3B4CCA, dark: 0xAEB8FF)
 
     // Marca
-    static let sunLight = Color(light: 0x6574F2, dark: 0x8090FF)
-    static let sun = Color(light: 0x4B5BE0, dark: 0x6B7BFF)
+    static let sunLight = Color(light: 0x5565EE, dark: 0x5565EE)
+    /// Índigo profundo nos dois modos, para o texto branco (`onSun`) manter contraste de pelo menos 4,5:1.
+    static let sun = Color(light: 0x4B5BE0, dark: 0x4F5FE6)
     static let onSun = Color(hex: 0xFFFFFF)
     static let plannedRing = Color(light: 0x7C8CF5, dark: 0x8E9CFF)
     /// Indicador do seletor Semana | Mês: tinta no claro, índigo no escuro.
-    static let segmentThumb = Color(light: 0x14161F, dark: 0x6B7BFF)
+    static let segmentThumb = Color(light: 0x14161F, dark: 0x4F5FE6)
     static let onSegmentThumb = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
     static let shadow = Color(light: 0x2B3599, dark: 0x000000, lightAlpha: 0.25, darkAlpha: 0.6)
 
@@ -41,7 +44,7 @@ enum Palette {
     static let doneSoft = Color(light: 0xE3F7EC, dark: 0x10301F)
     static let doneText = Color(light: 0x1F8A50, dark: 0x4ADE8A)
     static let missedSoft = Color(light: 0xFFE8EC, dark: 0x3A1822)
-    static let missedText = Color(light: 0xD0274F, dark: 0xFF7D9C)
+    static let missedText = Color(light: 0xC2264F, dark: 0xFF7D9C)
 
     static let sunGradient = LinearGradient(colors: [sunLight, sun], startPoint: .top, endPoint: .bottom)
 }
@@ -114,7 +117,7 @@ extension View {
 
 // MARK: - Botões
 
-/// Botão principal: pílula amarela com texto escuro.
+/// Botão principal: pílula índigo com texto branco.
 struct SunButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
