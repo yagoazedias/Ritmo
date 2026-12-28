@@ -314,7 +314,7 @@ struct WeekRow: View {
     }
 }
 
-/// Selo da semana: verde com visto se concluída, amarelo pulsando se em andamento.
+/// Selo da semana: verde com visto se concluída, índigo pulsando se em andamento.
 private struct WeekBadge: View {
     let number: Int
     let status: WeekStatus

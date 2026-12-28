@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tênis amarelo "de massinha" que flutua devagar. A cada mudança de `hopTrigger`
+/// Tênis índigo "de massinha" que flutua devagar. A cada mudança de `hopTrigger`
 /// ele dá um pulinho e solta brilhos. Desenhado em um espaço de 240 × 180 pontos.
 struct SneakerIllustration: View {
     var width: CGFloat = 240
@@ -152,7 +152,7 @@ private struct SneakerShoe: View {
             var stripe = Path()
             stripe.move(to: CGPoint(x: 70, y: 108))
             stripe.addQuadCurve(to: CGPoint(x: 170, y: 108), control: CGPoint(x: 120, y: 96))
-            context.stroke(stripe, with: .color(Color(hex: 0x17150F)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            context.stroke(stripe, with: .color(Color(hex: 0x14161F)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
 
             // Brilhos de massinha
             for (center, size, angle, alpha) in [
