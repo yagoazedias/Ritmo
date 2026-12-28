@@ -146,13 +146,17 @@ private struct StepRow: View {
         .accessibilityLabel(accessibilityText)
     }
 
+    /// Para intervalos, uma frase simples sem "·" e "×", que o VoiceOver leria literalmente.
     private var accessibilityText: String {
-        [step.title, step.detail, step.minutes].compactMap { $0 }.joined(separator: ", ")
+        if !step.segments.isEmpty, let detail = step.detail {
+            return "Intervalos: \(detail). Total de \(step.minutes)"
+        }
+        return [step.title, step.detail, step.minutes].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
 extension IntervalStep.Activity {
-    /// Corrida em amarelo cheio; caminhada em um tom suave do mesmo amarelo.
+    /// Corrida na cor da marca; caminhada em um tom suave.
     var barColor: Color {
         switch self {
         case .run: Palette.sun
@@ -164,7 +168,7 @@ extension IntervalStep.Activity {
 /// Barra com um bloco por trecho de corrida ou caminhada, com largura proporcional ao tempo.
 struct IntervalBar: View {
     let segments: [IntervalSegment]
-    var height: CGFloat = 10
+    @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 10
 
     var body: some View {
         GeometryReader { proxy in
@@ -186,6 +190,7 @@ struct IntervalBar: View {
 
 private struct IntervalLegend: View {
     let items: [IntervalLegendItem]
+    @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 8
 
     var body: some View {
         // Na semana 6 a corrida aparece duas vezes; a legenda mostra cada trecho na ordem.
@@ -200,7 +205,7 @@ private struct IntervalLegend: View {
             HStack(spacing: 6) {
                 Circle()
                     .fill(item.activity.barColor)
-                    .frame(width: 8, height: 8)
+                    .frame(width: dot, height: dot)
                 Text(item.text)
                     .font(.footnote)
                     .foregroundStyle(Palette.mutedInk)
