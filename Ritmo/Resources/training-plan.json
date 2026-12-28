@@ -1,0 +1,1138 @@
+{
+  "id": "ritmo-5k-13kmh",
+  "name": "5 km a 13 km/h",
+  "startDate": "2026-11-30",
+  "totalWeeks": 24,
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "Adaptação ao impacto",
+      "description": "Desenvolver tolerância ao impacto da corrida e iniciar a adaptação cardiovascular.",
+      "weeks": [
+        {
+          "id": "week-01",
+          "weekNumber": 1,
+          "focus": "Adaptação inicial ao impacto.",
+          "description": "Alternar 1 minuto de corrida com 2 minutos de caminhada, 8 vezes.",
+          "sessions": [
+            {
+              "id": "w01-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 8,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 1
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w01-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 8,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 1
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w01-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 8,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 1
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-02",
+          "weekNumber": 2,
+          "focus": "Aumentar a tolerância à corrida intervalada.",
+          "description": "Alternar 2 minutos de corrida com 2 minutos de caminhada, 6 vezes.",
+          "sessions": [
+            {
+              "id": "w02-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 6,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 2
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w02-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 6,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 2
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w02-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 6,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 2
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-03",
+          "weekNumber": 3,
+          "focus": "Desenvolver resistência em intervalos mais longos.",
+          "description": "Alternar 4 minutos de corrida com 2 minutos de caminhada, 4 vezes.",
+          "sessions": [
+            {
+              "id": "w03-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 4,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 4
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w03-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 4,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 4
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w03-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 4,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 4
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-2",
+      "name": "Desenvolvimento da corrida contínua",
+      "description": "Reduzir progressivamente os períodos de caminhada.",
+      "weeks": [
+        {
+          "id": "week-04",
+          "weekNumber": 4,
+          "focus": "Sustentar esforços contínuos mais prolongados.",
+          "description": "Alternar 6 minutos de corrida com 2 minutos de caminhada, 3 vezes.",
+          "sessions": [
+            {
+              "id": "w04-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 6
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w04-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 6
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w04-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 6
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-05",
+          "weekNumber": 5,
+          "focus": "Desenvolver resistência aeróbica.",
+          "description": "Alternar 10 minutos de corrida com 2 minutos de caminhada, 2 vezes.",
+          "sessions": [
+            {
+              "id": "w05-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 2,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w05-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 2,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w05-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 2,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-06",
+          "weekNumber": 6,
+          "focus": "Reduzir a dependência dos intervalos de recuperação.",
+          "description": "Correr 15 minutos, caminhar 2 minutos e correr mais 7 minutos.",
+          "sessions": [
+            {
+              "id": "w06-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 15
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 7
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w06-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 15
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 7
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w06-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 15
+                    },
+                    {
+                      "activity": "walk",
+                      "minutes": 2
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 7
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-07",
+          "weekNumber": 7,
+          "focus": "Eliminar os intervalos de caminhada.",
+          "description": "Correr 24 minutos sem interrupções.",
+          "sessions": [
+            {
+              "id": "w07-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 24
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w07-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 24
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w07-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 24
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-08",
+          "weekNumber": 8,
+          "focus": "Consolidar a corrida contínua.",
+          "description": "Correr de 26 a 27 minutos sem interrupções.",
+          "sessions": [
+            {
+              "id": "w08-s1",
+              "sessionNumber": 1,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 26,
+                      "maxMinutes": 27
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w08-s2",
+              "sessionNumber": 2,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 26,
+                      "maxMinutes": 27
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            },
+            {
+              "id": "w08-s3",
+              "sessionNumber": 3,
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 26,
+                      "maxMinutes": 27
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-3",
+      "name": "Desenvolvimento aeróbico",
+      "description": "Completar os primeiros 5 km sem interrupções e desenvolver resistência cardiovascular.",
+      "weeks": [
+        {
+          "id": "week-09",
+          "weekNumber": 9,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w09-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w09-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w09-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-10",
+          "weekNumber": 10,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w10-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w10-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w10-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-11",
+          "weekNumber": 11,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w11-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w11-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w11-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-12",
+          "weekNumber": 12,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w12-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w12-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w12-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-13",
+          "weekNumber": 13,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w13-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w13-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w13-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-14",
+          "weekNumber": 14,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w14-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w14-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w14-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-4",
+      "name": "Desenvolvimento de velocidade",
+      "description": "Desenvolver velocidade, economia de corrida e resistência em ritmos mais elevados.",
+      "weeks": [
+        {
+          "id": "week-15",
+          "weekNumber": 15,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w15-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w15-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w15-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-16",
+          "weekNumber": 16,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w16-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w16-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w16-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-17",
+          "weekNumber": 17,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w17-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w17-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w17-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-18",
+          "weekNumber": 18,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w18-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w18-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w18-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-19",
+          "weekNumber": 19,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w19-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w19-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w19-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-20",
+          "weekNumber": 20,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w20-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w20-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w20-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phase-5",
+      "name": "Preparação específica",
+      "description": "Desenvolver a capacidade de sustentar o ritmo alvo de 4:37 min/km.",
+      "weeks": [
+        {
+          "id": "week-21",
+          "weekNumber": 21,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w21-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w21-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w21-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-22",
+          "weekNumber": 22,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w22-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w22-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w22-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-23",
+          "weekNumber": 23,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w23-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w23-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w23-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        },
+        {
+          "id": "week-24",
+          "weekNumber": 24,
+          "focus": null,
+          "description": null,
+          "sessions": [
+            {
+              "id": "w24-s1",
+              "sessionNumber": 1,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w24-s2",
+              "sessionNumber": 2,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            },
+            {
+              "id": "w24-s3",
+              "sessionNumber": 3,
+              "warmup": null,
+              "intervals": [],
+              "cooldown": null,
+              "description": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

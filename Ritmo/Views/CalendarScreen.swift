@@ -1,0 +1,351 @@
+import SwiftData
+import SwiftUI
+
+enum CalendarMode: String, CaseIterable, Identifiable {
+    case week = "Semana"
+    case month = "Mês"
+    var id: Self { self }
+}
+
+struct CalendarScreen: View {
+    @Environment(\.trainingPlan) private var plan
+    @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Query private var records: [TrainingRecord]
+
+    @State private var selectedDay = Calendar.ritmo.startOfDay(for: .now)
+    @State private var displayedMonth = Date.now
+    @State private var mode = CalendarMode.week
+    @State private var sheetSelection: SessionSelection?
+    @State private var celebration = 0
+    @State private var showsToast = false
+
+    private let calendar = Calendar.ritmo
+
+    var body: some View {
+        let schedule = ProgramSchedule(plan: plan, records: records)
+        let today = Date.now
+
+        ScrollView {
+            VStack(spacing: 16) {
+                CalendarHeader(
+                    month: focusDate,
+                    schedule: schedule,
+                    today: today,
+                    isShowingToday: isShowingToday(today),
+                    onToday: showToday,
+                    onMove: move
+                )
+
+                VStack(spacing: 12) {
+                    HStack {
+                        Text(mode == .week ? weekTitle(schedule) : "Mês")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(Palette.ink)
+                            .contentTransition(.numericText())
+                        Spacer()
+                        ModePicker(mode: $mode)
+                    }
+                    .padding(.leading, 6)
+
+                    Group {
+                        switch mode {
+                        case .week:
+                            WeekStrip(days: weekDays, schedule: schedule, today: today, selectedDay: $selectedDay)
+                        case .month:
+                            MonthCalendarView(
+                                month: displayedMonth,
+                                schedule: schedule,
+                                today: today,
+                                selectedDay: selectedDay
+                            ) { day in
+                                withAnimation(.ritmoSpring) { selectedDay = day }
+                            }
+                        }
+                    }
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: 12)),
+                        removal: .opacity
+                    ))
+                }
+                .padding(14)
+                .glassBackground()
+
+                DayDetailCard(
+                    day: selectedDay,
+                    schedule: schedule,
+                    today: today,
+                    celebration: celebration,
+                    onAction: { perform($1, on: $0, schedule: schedule) },
+                    onMore: { sheetSelection = SessionSelection(sessionIds: [$0.id]) },
+                    onSelectDay: { day in
+                        withAnimation(.ritmoSpring) {
+                            selectedDay = calendar.startOfDay(for: day)
+                            displayedMonth = day
+                        }
+                    }
+                )
+                .id(selectedDay)
+                .transition(.opacity.combined(with: .offset(y: 14)))
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 32)
+            .animation(.ritmoSpring, value: mode)
+            .animation(.ritmoSpring, value: selectedDay)
+        }
+        .scrollIndicators(.hidden)
+        .background(RitmoBackground())
+        .overlay(alignment: .top) {
+            if showsToast {
+                CompletionToast()
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .sheet(item: $sheetSelection) { selection in
+            SessionSheet(sessionIds: selection.sessionIds)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(32)
+        }
+        .onChange(of: mode) { _, newMode in
+            if newMode == .month { displayedMonth = selectedDay }
+        }
+        .sensoryFeedback(.selection, trigger: selectedDay)
+        .sensoryFeedback(trigger: ResultSummary(records)) { old, new in
+            if new.completed > old.completed { return .success }
+            if new.skipped > old.skipped { return .impact(weight: .light) }
+            return nil
+        }
+    }
+
+    // MARK: Datas
+
+    /// Data usada no título: o dia escolhido na semana ou o mês exibido.
+    private var focusDate: Date { mode == .week ? selectedDay : displayedMonth }
+
+    private var weekDays: [Date] {
+        guard let start = calendar.dateInterval(of: .weekOfYear, for: selectedDay)?.start else { return [] }
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    private func weekTitle(_ schedule: ProgramSchedule) -> String {
+        if let week = schedule.weekNumber(containing: selectedDay) { return "Semana \(week)" }
+        return "Semana"
+    }
+
+    private func isShowingToday(_ today: Date) -> Bool {
+        switch mode {
+        case .week: calendar.isDate(selectedDay, inSameDayAs: today)
+        case .month: calendar.isDate(displayedMonth, equalTo: today, toGranularity: .month)
+                && calendar.isDate(selectedDay, inSameDayAs: today)
+        }
+    }
+
+    private func showToday() {
+        withAnimation(.ritmoSpring) {
+            selectedDay = calendar.startOfDay(for: .now)
+            displayedMonth = .now
+        }
+    }
+
+    private func move(by value: Int) {
+        withAnimation(.ritmoSpring) {
+            switch mode {
+            case .week:
+                if let day = calendar.date(byAdding: .day, value: 7 * value, to: selectedDay) {
+                    selectedDay = day
+                }
+            case .month:
+                if let month = calendar.date(byAdding: .month, value: value, to: displayedMonth) {
+                    displayedMonth = month
+                }
+            }
+        }
+    }
+
+    // MARK: Ações
+
+    private func perform(_ action: SessionAction, on entry: ScheduledSession, schedule: ProgramSchedule) {
+        let recorder = TrainingRecorder(context: context, schedule: schedule)
+        do {
+            switch action {
+            case .complete:
+                try recorder.complete(entry)
+                celebrate()
+            case .skip:
+                try recorder.skip(entry)
+            case .remove:
+                try recorder.removeRecord(for: entry)
+            case .reschedule(let date):
+                try recorder.reschedule(entry, to: date)
+            }
+        } catch {
+            assertionFailure("Falha ao registrar treino: \(error)")
+        }
+    }
+
+    private func celebrate() {
+        celebration += 1
+        withAnimation(.ritmoSpring) { showsToast = true }
+        let current = celebration
+        Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            guard current == celebration else { return }
+            withAnimation(.smooth) { showsToast = false }
+        }
+    }
+}
+
+struct SessionSelection: Identifiable {
+    let sessionIds: [String]
+    var id: String { sessionIds.joined(separator: ",") }
+}
+
+private struct ResultSummary: Equatable {
+    let completed: Int
+    let skipped: Int
+
+    init(_ records: [TrainingRecord]) {
+        completed = records.filter { $0.status == .completed }.count
+        skipped = records.filter { $0.status == .skipped }.count
+    }
+}
+
+// MARK: - Cabeçalho
+
+private struct CalendarHeader: View {
+    let month: Date
+    let schedule: ProgramSchedule
+    let today: Date
+    let isShowingToday: Bool
+    let onToday: () -> Void
+    let onMove: (Int) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(month.formatted(.dateTime.year().locale(.ptBR)))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.accentText)
+                    Text(month.formatted(.dateTime.month(.wide).locale(.ptBR)).capitalizedFirst)
+                        .font(.largeTitle.weight(.heavy))
+                        .foregroundStyle(Palette.ink)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 8) {
+                    Button("Hoje", action: onToday)
+                        .font(.subheadline.weight(.semibold))
+                        .disabled(isShowingToday)
+                    Button("Anterior", systemImage: "chevron.left") { onMove(-1) }
+                        .labelStyle(.iconOnly)
+                    Button("Próximo", systemImage: "chevron.right") { onMove(1) }
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(CircleButtonStyle())
+            }
+
+            Text(progressText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Palette.mutedInk)
+                .contentTransition(.numericText())
+        }
+        .padding(.top, 8)
+    }
+
+    private var progressText: String {
+        if let week = schedule.weekNumber(containing: today) {
+            let total = schedule.entries(inWeek: week).count
+            let done = schedule.completedCount(inWeek: week)
+            return "Semana \(week) de \(schedule.plan.totalWeeks) · \(done) de \(total) concluídos"
+        }
+        if today < schedule.startDate {
+            return "O programa começa em \(schedule.startDate.formatted(.dateTime.day().month(.wide).year().locale(.ptBR)))"
+        }
+        return "Programa finalizado"
+    }
+}
+
+// MARK: - Seletor Semana | Mês
+
+private struct ModePicker: View {
+    @Binding var mode: CalendarMode
+    @Namespace private var namespace
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(CalendarMode.allCases) { option in
+                Button {
+                    mode = option
+                } label: {
+                    Text(option.rawValue)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(mode == option ? Palette.onSegmentThumb : Palette.secondaryInk)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 34)
+                        .background {
+                            if mode == option {
+                                Capsule()
+                                    .fill(Palette.segmentThumb)
+                                    .matchedGeometryEffect(id: "thumb", in: namespace)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(mode == option ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Palette.surface.opacity(0.85), in: Capsule())
+        .animation(.ritmoSpring, value: mode)
+    }
+}
+
+// MARK: - Aviso de conclusão
+
+private struct CompletionToast: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(Palette.done, in: Circle())
+            Text("Treino concluído")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Palette.ink)
+        }
+        .padding(.vertical, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, 18)
+        .background {
+            Capsule()
+                .fill(Palette.surface)
+                .shadow(color: Palette.shadow.opacity(0.5), radius: 16, y: 10)
+        }
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+#Preview("Com registros") {
+    CalendarScreen()
+        .modelContainer(PreviewData.container())
+        .environment(\.locale, .ptBR)
+}
+
+#Preview("Sem registros, escuro") {
+    CalendarScreen()
+        .modelContainer(PreviewData.container(seeded: false))
+        .environment(\.locale, .ptBR)
+        .preferredColorScheme(.dark)
+}

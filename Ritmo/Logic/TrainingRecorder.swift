@@ -1,0 +1,71 @@
+import Foundation
+import SwiftData
+
+enum RecordError: Error, Equatable {
+    case futureSession
+}
+
+/// Aplica as ações do usuário sobre os registros persistidos.
+@MainActor
+struct TrainingRecorder {
+    let context: ModelContext
+    let schedule: ProgramSchedule
+
+    func complete(_ entry: ScheduledSession, now: Date = .now) throws {
+        try setResult(.completed, for: entry, now: now)
+    }
+
+    func skip(_ entry: ScheduledSession, now: Date = .now) throws {
+        try setResult(.skipped, for: entry, now: now)
+    }
+
+    /// Remove o resultado registrado. Se o treino não tiver resultado (ou estiver na data original),
+    /// apaga o registro por completo, desfazendo também o reagendamento.
+    func removeRecord(for entry: ScheduledSession, now: Date = .now) throws {
+        guard let record = existingRecord(for: entry.id) else { return }
+        let isOnPlannedDate = schedule.calendar.isDate(record.scheduledDate, inSameDayAs: entry.plannedDate)
+        if record.status == .pending || isOnPlannedDate {
+            context.delete(record)
+        } else {
+            record.status = .pending
+            record.completedDate = nil
+            record.updatedAt = now
+        }
+        try context.save()
+    }
+
+    /// Move o treino para outra data mantendo a mesma sessão (mesmo `sessionId`).
+    func reschedule(_ entry: ScheduledSession, to date: Date, now: Date = .now) throws {
+        let day = schedule.calendar.startOfDay(for: date)
+        let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)
+        record.scheduledDate = day
+        if day > schedule.calendar.startOfDay(for: now), record.status != .pending {
+            // Um treino futuro não pode ter resultado.
+            record.status = .pending
+            record.completedDate = nil
+        }
+        record.updatedAt = now
+        try context.save()
+    }
+
+    private func setResult(_ status: TrainingStatus, for entry: ScheduledSession, now: Date) throws {
+        guard schedule.canRecordResult(for: entry, today: now) else { throw RecordError.futureSession }
+        let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)
+        record.status = status
+        record.completedDate = status == .completed ? now : nil
+        record.updatedAt = now
+        try context.save()
+    }
+
+    private func existingRecord(for sessionId: String) -> TrainingRecord? {
+        var descriptor = FetchDescriptor<TrainingRecord>(predicate: #Predicate { $0.sessionId == sessionId })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private func insertRecord(for entry: ScheduledSession) -> TrainingRecord {
+        let record = TrainingRecord(sessionId: entry.id, scheduledDate: entry.date)
+        context.insert(record)
+        return record
+    }
+}
