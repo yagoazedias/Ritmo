@@ -7,7 +7,8 @@
 
 - **Viável.** O HealthKit permite que o Ritmo seja avisado quando um treino de corrida (`HKWorkout` com `HKWorkoutActivityType.running`) for salvo no Saúde, venha ele do Apple Watch, do app Fitness, do Strava, do Nike Run Club etc.
 - **Mecanismo recomendado:** `HKObserverQuery` + `enableBackgroundDelivery(for:frequency:)` para *acordar* o app, e `HKAnchoredObjectQuery` com `HKQueryAnchor` persistido para buscar **só o que mudou** (inclusões e exclusões). Sempre complementar com uma sincronização ao abrir o app, porque a entrega em segundo plano **não é garantida**.
-- **Casamento treino ↔ sessão do plano:** algoritmo puro e testável (`WorkoutMatcher`) que prioriza a sessão pendente do mesmo dia e depois a próxima pendente na ordem do plano dentro de uma janela curta, com tolerância de duração. Alta confiança → conclui automaticamente (com desfazer). Baixa confiança → pede confirmação.
+- **Casamento treino ↔ sessão do plano:** algoritmo puro e testável (`WorkoutMatcher`). Se o dia do treino já tem sessão registrada manualmente, a corrida só é **anexada** a ela (nunca avança o plano). Senão, conclui a primeira sessão pendente **na ordem do plano** dentro de uma janela de ±3 dias, com tolerância de duração. Alta confiança → conclui automaticamente (com desfazer). Baixa confiança → pede confirmação.
+- **Atomicidade:** a sincronização usa um `ModelContext` próprio com `autosaveEnabled = false` e operações do `TrainingRecorder` que **não salvam**; alterações nos registros, livro-razão de importações e anchor são gravados num único `save()`.
 - **Modelo de dados:** campos opcionais novos em `TrainingRecord` (origem, UUID do treino no Saúde, duração/distância reais) e um novo modelo `HealthWorkoutImport` como "livro-razão" de importações (deduplicação por UUID, treinos sem sessão, exclusões). Migração leve do SwiftData, introduzindo `VersionedSchema` desde já.
 - **Esforço estimado:** ~9–12 dias de desenvolvimento para um MVP robusto (fases 0–3), mais ~3–5 dias para refinamentos (fase 4).
 
@@ -60,9 +61,10 @@ Fora de escopo (por ora): escrever treinos no Saúde, rotas/mapa, frequência ca
 
 A entrega em segundo plano é um **acelerador**, não a fonte da verdade. O desenho tem que ser:
 
-1. **Idempotente** — processar o mesmo treino duas vezes não pode duplicar nada (deduplicação por `HKWorkout.uuid`).
-2. **Incremental** — anchor persistido, avançado **só depois** de salvar o resultado no SwiftData (semântica *at-least-once*).
-3. **Com reconciliação** — sincronizar também quando o app vai para o primeiro plano (`scenePhase == .active`) e em "puxar para atualizar".
+1. **Idempotente:** processar o mesmo treino duas vezes não pode duplicar nada nem avançar o plano. A deduplicação é por `HKWorkout.uuid`, consultando o livro-razão (`HealthWorkoutImport`) **antes** de decidir.
+2. **Atômico e incremental:** num lote, as alterações nos `TrainingRecord`, as linhas do livro-razão e o novo anchor são gravados **num único `save()`** (ver §5.3). Ou tudo é gravado, ou nada é. Se o app morrer no meio, nada foi persistido e o próximo sync reprocessa o lote do mesmo anchor antigo (*at-least-once*). Como o livro-razão é gravado junto com o efeito, um lote reprocessado depois de salvo é reconhecido como já importado e vira *no-op*.
+3. **Sem execuções concorrentes:** só um `sync()` por vez (*single-flight*, §5.3).
+4. **Com reconciliação:** sincronizar também quando o app vai para o primeiro plano (`scenePhase == .active`) e em "puxar para atualizar".
 
 ### 2.4 Permissões e o que o app *não* consegue saber
 
@@ -91,16 +93,19 @@ Um `HKWorkout` vira candidato se:
 
 ### 3.3 Escolha da sessão
 
-Para cada treino candidato (dia do treino = `startOfDay(workout.endDate)` no `Calendar.ritmo`):
+O **dia do treino** é `startOfDay(workout.startDate)` no `Calendar.ritmo`. Usamos o início, não o fim: uma corrida que começa às 23:40 é do dia em que começou.
 
-1. **Mesmo dia:** se houver sessão **pendente** com `date` no mesmo dia → candidata principal.
-2. **Senão, próxima na ordem do plano:** a primeira sessão pendente na ordem do programa (semana, número da sessão) cuja data esteja numa janela de **−3 a +3 dias** do treino.
-   - Se a sessão escolhida estiver no **futuro** em relação ao treino (ex.: correu na terça, sessão era quarta), ela é **reagendada** para o dia do treino e concluída — reutilizando `TrainingRecorder.reschedule`.
-   - Se estiver no passado (sessão atrasada), é concluída e reagendada para o dia real do treino, de modo que o calendário mostre a verdade.
-   - Preferir a ordem do plano (e não a data mais próxima) porque o programa é **progressivo**: não faz sentido "pular" a sessão 2 e concluir a 3.
-3. **Nenhuma sessão na janela →** treino fica como **"corrida avulsa"** (não casado), visível numa lista para o usuário atribuir manualmente ou ignorar.
+Os treinos de um lote são processados **em ordem cronológica** (por `startDate`). Para cada treino, a primeira regra que se aplica decide:
 
-Sessões com status `completed` ou `skipped` **nunca** são sobrescritas automaticamente: a ação manual do usuário sempre vence.
+0. **Anexar, nunca avançar:** se o dia do treino já tem uma sessão `completed` ou `skipped` **sem vínculo com o Saúde** (registrada à mão), a corrida é **anexada** a ela. Gravamos `healthWorkoutId` e duração/distância reais, mas o status não muda e nenhuma outra sessão é tocada. Fim. Isso cobre o caso mais comum hoje (o usuário marca "Concluído" à mão e depois chega o treino do relógio) e o *backfill* da primeira conexão sobre semanas já concluídas manualmente: **o backfill nunca desloca sessões**.
+   - Se a sessão do dia já está vinculada a **outro** treino do Saúde, vale a regra de várias corridas no mesmo dia (§3.5): a corrida vira avulsa.
+1. **Primeira pendente na ordem do plano:** entre as sessões `pending` cuja data efetiva esteja na janela de **−3 a +3 dias** do dia do treino, escolhe-se a **primeira na ordem do programa** (semana, número da sessão). Esta é a única regra de escolha; não há prioridade separada para o mesmo dia. O programa é **progressivo**: se a sessão de segunda ficou pendente e o usuário corre na quarta, a corrida conclui a sessão de segunda (reagendada para quarta), e a de quarta continua pendente. Na prática, quando não há atraso, a primeira pendente na ordem do plano já é a do dia.
+   - A sessão escolhida é **reagendada para o dia do treino e concluída num único passo** (`applyHealthCompletion`, §5.1). Vale para sessão futura (correu na terça, a sessão era quarta) e para sessão atrasada, e o calendário passa a mostrar a verdade.
+2. **Nenhuma sessão na janela:** o treino fica como **corrida avulsa** (não casado), visível numa lista para o usuário atribuir manualmente ou ignorar.
+
+**Lotes com vários treinos** (backfill, ou várias corridas acumuladas enquanto o app estava fechado): `WorkoutMatcher.decide` **consome** as sessões à medida que decide. Ele mantém um conjunto de `sessionId`s já usados no lote e uma visão das datas efetivas atualizada a cada decisão. Assim, dois treinos do mesmo lote nunca disputam a mesma sessão. O `ProgramSchedule` é um *snapshot* imutável e não é reconstruído no meio do lote. O matcher trabalha sobre a própria visão, e a aplicação (§5.3) atua direto nos registros.
+
+Sessões com status `completed` ou `skipped` **nunca** têm o status alterado automaticamente: a ação manual do usuário sempre vence (no máximo, recebem os dados reais pela regra 0).
 
 ### 3.4 Tolerância e confiança
 
@@ -112,7 +117,7 @@ Quando a sessão tem `totalMinutes` (semanas 1–8):
 | 50%–80% | Média | Pedir confirmação ("Parece um treino parcial") |
 | < 50% | Baixa | Corrida avulsa (sugestão de atribuição) |
 
-Sem prescrição (semanas 9–24): mesmo dia → alta; janela ±3 dias → média.
+Sem prescrição (semanas 9–24): sessão escolhida no mesmo dia do treino → alta; em outro dia da janela → média.
 
 Não há teto de duração: correr mais que o prescrito ainda conclui a sessão. A distância **não** entra na decisão (o plano não prescreve distância), só é armazenada e exibida. Quando o plano ganhar metas de distância/ritmo (ex.: 5 km a 13 km/h ≈ 4:37 min/km), a tolerância pode passar a considerá-las.
 
@@ -124,10 +129,10 @@ Não há teto de duração: correr mais que o prescrito ainda conclui a sessão.
 
 ### 3.5 Várias corridas no mesmo dia e deduplicação
 
-- **Deduplicação primária:** `HKWorkout.uuid` gravado em `HealthWorkoutImport` com `@Attribute(.unique)`. Reprocessar o mesmo treino é *no-op*.
+- **Deduplicação primária:** `HKWorkout.uuid` gravado em `HealthWorkoutImport`. O matcher recebe o livro-razão e ignora UUIDs já conhecidos, então reprocessar o mesmo treino é *no-op*. Atenção: `@Attribute(.unique)` no SwiftData faz **upsert** (sobrescreve a linha existente), em vez de rejeitar a inserção duplicada. Ele protege contra linhas duplicadas, mas **não** serve de rede de segurança contra aplicar o efeito duas vezes. A verificação explícita no matcher é obrigatória.
 - **Cópias de outros apps:** é comum o Watch gravar a corrida e o Strava (ou outro app) também gravar uma cópia no Saúde. São UUIDs diferentes para a **mesma** corrida. Regra: se dois treinos se sobrepõem em mais de 50% do intervalo de tempo, são a mesma corrida; mantém-se o primeiro importado (ou prioriza-se a fonte Apple Watch) e o outro é marcado como `duplicate`.
 - **Corrida pausada/fracionada:** dois treinos no mesmo dia com intervalo < 15 min entre o fim de um e o início do outro podem ser somados para avaliar a tolerância (questão em aberto).
-- **Duas corridas distintas no mesmo dia:** a primeira conclui a sessão do dia; a segunda **não** avança automaticamente para a próxima sessão (evita "adiantar" o plano sem querer) — vira corrida avulsa, com sugestão de atribuição.
+- **Duas corridas distintas no mesmo dia:** a primeira conclui (ou é anexada à) sessão do dia. A segunda **não** avança automaticamente para a próxima sessão, para não "adiantar" o plano sem querer: vira corrida avulsa, com sugestão de atribuição. Regra geral: **se o dia do treino já tem sessão com resultado (manual ou do Saúde), o treino nunca conclui outra sessão automaticamente.**
 
 ### 3.6 Caminhada e esteira
 
@@ -138,13 +143,17 @@ Não há teto de duração: correr mais que o prescrito ainda conclui a sessão.
 
 A `HKAnchoredObjectQuery` entrega `HKDeletedObject` (só com o UUID). Os objetos apagados são temporários no banco do Saúde — por isso o anchor + entrega em segundo plano são importantes para não perdê-los.
 
-- Se o treino apagado concluiu automaticamente uma sessão e o usuário **não** mexeu manualmente nela depois (`record.updatedAt == import.appliedAt`): voltar a sessão para pendente (reaproveitando a lógica de `removeRecord`) e avisar.
-- Se o usuário editou manualmente depois: manter o status, apenas desvincular os dados do Saúde.
-- Corrida avulsa apagada: remover da lista.
+Para desfazer e reverter com fidelidade, cada importação aplicada guarda **o estado anterior do registro** (§4.2): se ele existia, qual era o `scheduledDate` e qual era o `status`. O `TrainingRecord` ganha uma marca explícita `isHealthManaged`. Ela é ligada quando o Saúde concluiu a sessão e **desligada por qualquer ação manual** (concluir, pular, reagendar, remover) no `TrainingRecorder`. Não usamos comparação de `updatedAt` com `appliedAt`: igualdade exata de `Date` é frágil, e qualquer reagendamento mexe no `updatedAt`.
+
+- **Treino apagado que concluiu a sessão** e o registro ainda tem `isHealthManaged == true`: restaurar o estado anterior guardado no import. Se o registro não existia, ele é apagado. Se existia, voltam o `scheduledDate` e o `status` originais. Isso desfaz também o reagendamento feito pelo Saúde. O usuário é avisado. **Não** reaproveitamos `removeRecord`: fora da data planejada, ele só volta o status para pendente e deixa a sessão no dia do treino.
+- **O usuário mexeu depois** (`isHealthManaged == false`): manter status e data, apenas desvincular os dados do Saúde.
+- **Treino apagado que só tinha sido anexado (regra 0):** remover `healthWorkoutId` e os dados reais. O status manual fica como está.
+- **Corrida avulsa apagada:** remover da lista.
+- O botão **Desfazer** do aviso de importação usa a mesma restauração e marca o import como `ignored`, para ele não voltar no próximo sync.
 
 ## 4. Mudanças propostas no modelo de dados
 
-### 4.1 `TrainingRecord` (campos novos, todos opcionais ou com padrão)
+### 4.1 `TrainingRecord` (campos novos, todos opcionais)
 
 ```swift
 enum RecordSource: String, Codable, Sendable {
@@ -162,7 +171,8 @@ final class TrainingRecord {
     var updatedAt: Date
 
     // Novos (V2)
-    var source: RecordSource = RecordSource.manual
+    var source: RecordSource?           // nil = manual (registros antigos e ações manuais)
+    var isHealthManaged: Bool?          // true enquanto o status vier do Saúde; ação manual zera
     var healthWorkoutId: UUID?
     var actualDuration: TimeInterval?   // segundos
     var actualDistance: Double?         // metros
@@ -171,6 +181,8 @@ final class TrainingRecord {
 ```
 
 Notas:
+
+- `source` é **opcional** (nil = manual), e não um enum obrigatório com valor padrão. Preencher um padrão de enum Codable numa migração leve não tem sido confiável no SwiftData. Se for preciso filtrar por ele num `#Predicate`, guardar o `rawValue` como `String?`.
 
 - `completedDate` passa a ser o **fim do treino** quando a origem for o Saúde (hoje `TrainingRecorder.complete` usa `now`).
 - Não guardar o ritmo: é derivado (evita inconsistência).
@@ -191,25 +203,42 @@ final class HealthWorkoutImport {
     var isIndoor: Bool
     var sourceName: String                      // ex.: "Apple Watch", "Strava"
     var sourceBundleId: String
-    var state: ImportState                      // matched | needsReview | unmatched | ignored | duplicate | deleted
+    var stateRaw: String                        // matched | attached | needsReview | unmatched | ignored | duplicate | deleted
     var sessionId: String?                      // sessão casada (se houver)
     var appliedAt: Date?
+
+    // Estado do TrainingRecord ANTES da aplicação, para desfazer/reverter (§3.7)
+    var priorRecordExisted: Bool?
+    var priorScheduledDate: Date?
+    var priorStatusRaw: String?
+}
+```
+
+`attached` indica que a corrida foi só anexada a uma sessão já registrada à mão (regra 0 da §3.3). O estado é guardado como `String`, para poder ser filtrado em `#Predicate`.
+
+### 4.2.1 `HealthSyncState`
+
+```swift
+@Model
+final class HealthSyncState {          // um registro só
+    var anchor: Data?                  // HKQueryAnchor arquivado
+    var lastSyncAt: Date?
 }
 ```
 
 ### 4.3 Estado de sincronização
 
-O `HKQueryAnchor` arquivado (`NSKeyedArchiver.archivedData(withRootObject:requiringSecureCoding: true)`) pode ficar em `UserDefaults` ou num modelo `HealthSyncState` de um registro só. Recomendo **SwiftData**, para o anchor e as importações serem salvos na mesma transação (`context.save()`), evitando anchor adiantado sem os dados correspondentes.
+O `HKQueryAnchor` arquivado (`NSKeyedArchiver.archivedData(withRootObject:requiringSecureCoding: true)`) fica no `HealthSyncState` (§4.2.1), e não em `UserDefaults`. Assim o anchor, as importações e as alterações nos registros entram **no mesmo `save()`** do contexto de sincronização (§5.3). Isso só vale se nenhuma etapa intermediária salvar por conta própria. Por isso o `TrainingRecorder` ganha operações que não salvam e o sync usa um contexto sem autosave.
 
 ### 4.4 Migração SwiftData
 
-- Adicionar propriedades **opcionais** ou **com valor padrão** e um modelo novo é migração **leve** (automática).
+- Adicionar propriedades **opcionais** e modelos novos é migração **leve** (automática). Por isso todos os campos novos de `TrainingRecord` são opcionais, inclusive `source`.
 - Hoje o app usa `.modelContainer(for: TrainingRecord.self)` sem schema versionado. Recomendo, no PR que adicionar os campos:
   1. Declarar `SchemaV1` (`VersionedSchema`) idêntico ao modelo atual;
-  2. Declarar `SchemaV2` com os campos novos + `HealthWorkoutImport`;
+  2. Declarar `SchemaV2` com `models: [TrainingRecord.self, HealthWorkoutImport.self, HealthSyncState.self]` (com os campos novos de `TrainingRecord`);
   3. `RitmoMigrationPlan: SchemaMigrationPlan` com `MigrationStage.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)`.
-- Teste de migração: criar um store em disco com `SchemaV1`, abrir com `SchemaV2` + plano de migração e verificar que os registros persistem com `source == .manual`.
-- Cuidado com enums em `#Predicate` (o SwiftData tem limitações para filtrar por enum Codable); se for preciso filtrar por `state`/`source`, considerar guardar o `rawValue` como `String`.
+- Teste de migração: criar um store em disco com `SchemaV1`, abrir com `SchemaV2` + plano de migração e verificar que os registros persistem com `source == nil` (manual) e `healthWorkoutId == nil`.
+- Cuidado com enums em `#Predicate` (o SwiftData tem limitações para filtrar por enum Codable). Por isso o estado do import é `String`, e `source` pode virar `String?` se precisar ser filtrado.
 - **iCloud:** a diretriz 5.1.3(ii) da App Store proíbe guardar informação pessoal de saúde no iCloud. Se um dia o SwiftData for sincronizado via CloudKit, os campos vindos do Saúde precisarão ficar num store local separado.
 
 ## 5. Esboço de arquitetura
@@ -221,7 +250,7 @@ RitmoApp ──(@UIApplicationDelegateAdaptor)──► AppDelegate
                                          HealthSyncService (actor/@MainActor)
                                           │            │              │
                          HealthWorkoutProviding   WorkoutMatcher   TrainingRecorder
-                          (protocolo; HealthKit     (puro, sem       (+ completeFromHealth)
+                          (protocolo; HealthKit     (puro, sem       (+ ops sem save) 
                            real ou fake)            efeitos)              │
                                                                       ModelContext (SwiftData)
 ```
@@ -230,9 +259,14 @@ RitmoApp ──(@UIApplicationDelegateAdaptor)──► AppDelegate
 
 - **`HealthWorkoutProviding` (protocolo):** isola o HealthKit. Implementação real `HealthKitWorkoutProvider`; `FakeWorkoutProvider` nos testes e previews.
 - **`WorkoutSummary`:** struct `Sendable` com os dados que importam (uuid, datas, duração, distância, tipo, indoor, fonte). O resto do app nunca vê `HKWorkout`.
-- **`WorkoutMatcher`:** função pura `(ProgramSchedule, [WorkoutSummary], imports existentes, hoje) -> [MatchDecision]`. É onde fica toda a regra da §3 e onde concentramos os testes.
-- **`HealthSyncService`:** orquestra: busca mudanças desde o anchor → deduplica → chama o matcher → aplica decisões via `TrainingRecorder` → salva imports + anchor → retorna um resumo para a UI/notificação.
-- **`TrainingRecorder`:** ganha `completeFromHealth(_:workout:)`, que reagenda se preciso, conclui com `completedDate = workout.endDate`, `source = .health` e os dados reais; e `revertHealthCompletion(sessionId:)` para exclusões.
+- **`WorkoutMatcher`:** função pura `(ProgramSchedule, [WorkoutSummary], imports existentes, hoje) -> [MatchDecision]`. É onde fica toda a regra da §3 e onde concentramos os testes. Ele ignora UUIDs já presentes no livro-razão e **consome sessões** ao longo do lote (conjunto de `sessionId`s usados + datas efetivas atualizadas a cada decisão). Por isso não precisa reconstruir o `ProgramSchedule` entre decisões. `MatchDecision` é um enum: `.complete(sessionId, workout)`, `.attach(sessionId, workout)`, `.review(...)`, `.unmatched(workout)`, `.duplicate(workout, of:)` e `.revert(workoutId)`.
+- **`HealthSyncService`:** orquestra: busca mudanças desde o anchor → lê o livro-razão → chama o matcher → aplica as decisões **sem salvar** → grava imports + anchor → um único `save()` → retorna um resumo para a UI/notificação.
+- **`TrainingRecorder`:** as operações passam a ter duas camadas.
+  - **Operações internas que não salvam**, que atuam direto sobre `TrainingRecord`/`sessionId` (e não sobre um `ScheduledSession` possivelmente desatualizado):
+    - `applyHealthCompletion(sessionId:plannedDate:workout:)`: cria o registro se preciso, faz reagendamento + conclusão **num único passo** (`scheduledDate = startOfDay(workout.start)`, `status = .completed`, `completedDate = workout.end`, `source = .health`, `isHealthManaged = true`, dados reais) e devolve o estado anterior para o import guardar. Não passa pelo `setResult` nem pelo `canRecordResult` sobre o `entry` antigo. Esse caminho lançaria `RecordError.futureSession` quando a sessão original é futura (correu na terça, a sessão era quarta). A regra equivalente ("o treino já aconteceu") é garantida pelo pré-filtro (§3.2).
+    - `applyHealthAttachment(sessionId:workout:)`: só dados reais e `healthWorkoutId`, sem mexer em status ou data.
+    - `restoreFromHealth(import:)`: restaura o estado anterior (§3.7).
+  - **Métodos públicos atuais** (`complete`, `skip`, `reschedule`, `removeRecord`) continuam salvando como hoje. Eles também passam a zerar `isHealthManaged` (ação manual).
 - **`ModelContainer` compartilhado:** hoje o container nasce no modificador `.modelContainer(for:)` da cena. Num lançamento em segundo plano pode não haver cena, então o container deve ser criado uma vez (ex.: no `init` do `App` ou num singleton) e injetado tanto na cena quanto no `HealthSyncService`.
 
 ### 5.2 Trechos ilustrativos
@@ -264,8 +298,9 @@ protocol HealthWorkoutProviding: Sendable {
     var isAvailable: Bool { get }
     func requestAuthorization() async throws
     func changes(since anchor: Data?, from startDate: Date) async throws -> WorkoutChanges
-    /// Registra observer query + background delivery. `onChange` deve chamar `done()` sempre.
-    func startObserving(onChange: @escaping @Sendable (_ done: @escaping @Sendable () -> Void) -> Void) async throws
+    /// Cria e executa a HKObserverQuery de forma síncrona. `onChange` deve chamar `done.call()` sempre.
+    func registerObserver(onChange: @escaping @Sendable (HealthCompletion) -> Void)
+    func enableBackgroundDelivery() async throws
 }
 ```
 
@@ -314,20 +349,31 @@ extension WorkoutSummary {
 }
 ```
 
-Observer + entrega em segundo plano:
+Observer + entrega em segundo plano. A observer query é criada e executada **de forma síncrona**, dentro de `didFinishLaunching`, antes de o método retornar. Só `enableBackgroundDelivery` (assíncrono) fica numa `Task`:
 
 ```swift
-func startObserving(onChange: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void) async throws {
+/// O completion handler do HealthKit não é declarado `@Sendable` no SDK. Com a checagem estrita
+/// de concorrência do Swift 6, capturá-lo num closure `@Sendable` pode gerar aviso ou erro.
+/// Esta caixa documenta a garantia que damos: ele é chamado exatamente uma vez.
+struct HealthCompletion: @unchecked Sendable {
+    let call: () -> Void
+}
+
+func registerObserver(onChange: @escaping @Sendable (HealthCompletion) -> Void) {
     let query = HKObserverQuery(sampleType: .workoutType(), predicate: nil) { _, completion, error in
-        guard error == nil else { completion(); return }   // sempre chamar!
-        onChange { completion() }
+        let done = HealthCompletion(call: completion)
+        guard error == nil else { done.call(); return }   // sempre chamar!
+        onChange(done)
     }
-    store.execute(query)
+    store.execute(query)                                   // síncrono
+}
+
+func enableBackgroundDelivery() async throws {
     try await store.enableBackgroundDelivery(for: .workoutType(), frequency: .immediate)
 }
 ```
 
-Orquestração (simplificada):
+Orquestração (simplificada). Usa um **contexto dedicado sem autosave** e um único `save()`:
 
 ```swift
 @MainActor
@@ -335,25 +381,44 @@ final class HealthSyncService {
     private let provider: HealthWorkoutProviding
     private let container: ModelContainer
     private let plan: TrainingPlan
+    private var inFlight: Task<Void, Never>?
 
+    /// Single-flight: chamadas concorrentes (observer + scenePhase) aguardam a mesma execução.
     func sync(now: Date = .now) async {
-        let context = container.mainContext
+        if let inFlight { return await inFlight.value }
+        let task = Task { await self.runSync(now: now) }
+        inFlight = task
+        await task.value
+        inFlight = nil
+    }
+
+    private func runSync(now: Date) async {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false                     // nada vai para o disco antes do save final
         do {
-            let state = HealthSyncState.fetchOrCreate(in: context)
+            let state = try HealthSyncState.fetchOrCreate(in: context)
             let changes = try await provider.changes(since: state.anchor, from: plan.startDay(in: .ritmo))
+
+            // Lidos DEPOIS do await: refletem qualquer sync anterior já commitado.
             let records = try context.fetch(FetchDescriptor<TrainingRecord>())
-            let schedule = ProgramSchedule(plan: plan, records: records)
             let imports = try context.fetch(FetchDescriptor<HealthWorkoutImport>())
+            let schedule = ProgramSchedule(plan: plan, records: records)
 
             let decisions = WorkoutMatcher(schedule: schedule)
                 .decide(added: changes.added, deleted: changes.deletedIds, known: imports, now: now)
 
             let recorder = TrainingRecorder(context: context, schedule: schedule)
-            try decisions.apply(using: recorder, in: context)   // idempotente por workoutId
-            state.anchor = changes.newAnchor                    // avança só junto com os dados
-            try context.save()
+            for decision in decisions {
+                // Operações que NÃO salvam: alteram o registro e inserem/atualizam o HealthWorkoutImport
+                // (com o estado anterior do registro) no mesmo contexto.
+                try recorder.applyWithoutSaving(decision)
+            }
+            state.anchor = changes.newAnchor
+            state.lastSyncAt = now
+            try context.save()                              // registros + livro-razão + anchor: tudo ou nada
         } catch {
-            // errorDatabaseInaccessible (aparelho bloqueado) etc.: não avança o anchor; tenta na próxima.
+            context.rollback()
+            // errorDatabaseInaccessible (aparelho bloqueado) etc.: nada persistido, anchor intacto.
         }
     }
 }
@@ -366,22 +431,39 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         guard HealthSettings.isEnabled else { return true }
-        Task { @MainActor in
-            try? await AppServices.shared.healthProvider.startObserving { done in
-                Task { @MainActor in
-                    await AppServices.shared.healthSync.sync()
-                    done()
-                }
+        let services = AppServices.shared
+        // 1) Observer registrado AQUI, de forma síncrona, antes do retorno.
+        services.healthProvider.registerObserver { done in
+            Task { @MainActor in
+                await services.healthSync.sync()
+                done.call()                                // sempre, mesmo se o sync falhou
             }
         }
+        // 2) Só o registro de background delivery é assíncrono.
+        Task { try? await services.healthProvider.enableBackgroundDelivery() }
         return true
     }
 }
 ```
 
-Além disso, `sync()` é chamado quando `scenePhase` muda para `.active`.
+Além disso, `sync()` é chamado quando `scenePhase` muda para `.active`. O guard de *single-flight* garante que essa chamada e uma entrega do observer não rodem em paralelo.
 
-### 5.3 Diagrama de sequência
+### 5.3 Atomicidade, idempotência e concorrência
+
+- **Problema no código atual:** todos os métodos do `TrainingRecorder` (`setResult`, `reschedule`, `removeRecord`) chamam `context.save()`, e o `mainContext` tem autosave ligado. Se o sync os usasse, cada sessão seria gravada isoladamente, antes do livro-razão e do anchor. Se o app morresse no meio, sessões ficariam concluídas sem import registrado. O próximo sync veria o treino como novo e poderia concluir outra sessão.
+- **Proposta:**
+  1. O sync usa `ModelContext(container)` próprio com `autosaveEnabled = false`.
+  2. O `TrainingRecorder` ganha operações **que não salvam** (`applyHealthCompletion`, `applyHealthAttachment`, `restoreFromHealth`, reunidas em `applyWithoutSaving(_:)`). Os métodos públicos atuais viram *wrappers* que chamam a operação interna e depois `save()`, então a UI não muda.
+  3. Para cada decisão, a alteração no `TrainingRecord` e a linha do `HealthWorkoutImport` (com o estado anterior) são feitas no mesmo contexto. No fim, entra o anchor e é feito **um único `save()`**. Em caso de erro, `rollback()`.
+- **Idempotência no retry:**
+  - Se a execução falha **antes** do `save()`, nada foi persistido e o anchor antigo continua valendo. O próximo sync recebe o mesmo lote e decide de novo sobre o mesmo estado.
+  - Se falha **depois** do `save()` (ex.: antes de chamar o completion handler), o próximo sync, com anchor novo, não recebe esses treinos. Se recebesse (ex.: anchor descartado), o matcher os ignoraria por UUID, porque o livro-razão foi salvo junto.
+  - A regra 0 da §3.3 também protege: um treino num dia já registrado nunca conclui outra sessão.
+- **`@Attribute(.unique)` não é rede de segurança:** no SwiftData, inserir um objeto com valor único repetido faz **upsert** silencioso, sem erro. A deduplicação tem que ser explícita, no matcher.
+- **Concorrência:** `HealthSyncService` é `@MainActor` e tem *single-flight* (`inFlight`). Uma entrega do observer e um `scenePhase == .active` simultâneos compartilham a mesma execução. O livro-razão e os registros são lidos **depois** do `await provider.changes`.
+- **Contexto da UI:** a UI usa o `mainContext`. Depois do `save()` do contexto de sync, o SwiftData propaga as mudanças para os `@Query` da UI (mesmo container).
+
+### 5.4 Diagrama de sequência
 
 ```mermaid
 sequenceDiagram
@@ -403,18 +485,19 @@ sequenceDiagram
     App->>HK: Registra HKObserverQuery (didFinishLaunching)
     HK-->>App: updateHandler(completion)
     App->>S: sync()
-    S->>DB: Lê anchor + imports + records
+    S->>DB: Lê anchor (contexto de sync, autosave off)
     S->>HK: HKAnchoredObjectQuery(desde o anchor)
     alt Aparelho bloqueado
         HK-->>S: errorDatabaseInaccessible
         S-->>App: Não avança o anchor
     else Dados disponíveis
         HK-->>S: Treinos novos + HKDeletedObjects + novo anchor
+        S->>DB: Lê imports + records (depois do await)
         S->>M: decide(novos, apagados, conhecidos)
         M-->>S: [MatchDecision]
-        S->>R: completeFromHealth / revertHealthCompletion
-        R->>DB: Atualiza TrainingRecord
-        S->>DB: Salva HealthWorkoutImport + anchor (mesmo save)
+        S->>R: applyWithoutSaving(decisão) para cada decisão
+        R->>DB: Altera TrainingRecord + insere HealthWorkoutImport (sem save)
+        S->>DB: anchor + save() único (registros + livro-razão + anchor)
         S-->>U: Notificação local (opcional)
     end
     App->>HK: completion() — sempre
@@ -462,9 +545,9 @@ sequenceDiagram
 ## 7. Estratégia de testes
 
 1. **Unitários (Swift Testing, `RitmoTests/`)** — o grosso:
-   - `WorkoutMatcherTests`: mesmo dia; janela ±3 dias; sessão futura → reagenda; ordem do plano; tolerância 80%/50%; sem prescrição (semanas 9+); duas corridas no dia; sobreposição Watch+Strava; treino antes do início do programa; não sobrescrever `completed`/`skipped` manual; caminhada.
-   - `HealthSyncServiceTests` com `FakeWorkoutProvider` + `ModelContainer` em memória (o padrão do `TestSupport.swift`): idempotência (mesmo lote duas vezes), anchor só avança após salvar, exclusão reverte sessão, erro de banco inacessível não avança anchor.
-   - `TrainingRecorderTests`: `completeFromHealth` grava `completedDate = workout.end`, `source = .health`.
+   - `WorkoutMatcherTests`: **sessão do dia já concluída/pulada à mão → só anexa, sem avançar o plano**; **backfill sobre semanas concluídas à mão não desloca nenhuma sessão**; pendente atrasada (segunda) + corrida na quarta → conclui a de segunda; janela ±3 dias; sessão futura → reagenda e conclui sem `futureSession`; lote com vários treinos consome sessões (nunca duas para a mesma); dia pelo `startDate` (corrida às 23:40); UUID já no livro-razão → no-op; tolerância 80%/50%; sem prescrição (semanas 9+); duas corridas no dia; sobreposição Watch+Strava; treino antes do início do programa; não sobrescrever `completed`/`skipped` manual; caminhada.
+   - `HealthSyncServiceTests` com `FakeWorkoutProvider` + `ModelContainer` em memória (o padrão do `TestSupport.swift`): idempotência (mesmo lote duas vezes), **falha no meio da aplicação não persiste nada** (fake que lança depois da 1ª decisão → nenhum registro alterado, anchor antigo), exclusão restaura data e status anteriores, ação manual zera `isHealthManaged` e impede a reversão, erro de banco inacessível não avança anchor, *single-flight* (duas chamadas concorrentes → uma única busca no provider).
+   - `TrainingRecorderTests`: `applyHealthCompletion` não chama `save()` (`context.hasChanges == true` depois), grava `completedDate = workout.end`, `source = .health`, `scheduledDate = startOfDay(workout.start)` e devolve o estado anterior; os métodos públicos continuam salvando.
    - Teste de migração V1 → V2.
 2. **Integração no Simulador:** o Simulador tem o app Saúde e aceita escrita via HealthKit. Um alvo/tela de debug (só em `DEBUG`) pode gravar `HKWorkout`s de exemplo (`HKWorkoutBuilder`) para validar autorização, anchored query e exclusões. Observer query em **primeiro plano** funciona; **background delivery não**.
 3. **Aparelho real:** obrigatório para background delivery. Roteiro manual: gravar corrida curta no Watch com o Ritmo fechado; repetir com aparelho bloqueado; apagar o treino no Saúde; gravar via Strava; forçar encerramento do app.
