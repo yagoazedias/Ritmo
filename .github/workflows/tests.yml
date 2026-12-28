@@ -39,16 +39,20 @@ jobs:
         id: simulator
         run: |
           # Choose an available iPhone on the newest installed iOS runtime instead of
-          # hardcoding a model name that may not exist on the runner image.
-          udid=$(xcrun simctl list devices available --json | jq -r '
-            .devices
-            | to_entries
-            | map(select(.key | test("SimRuntime\\.iOS-")))
-            | sort_by(.key | capture("iOS-(?<v>[0-9-]+)").v | split("-") | map(tonumber))
-            | reverse
-            | map(.value[] | select(.name | startswith("iPhone")))
-            | first
-            | .udid // empty')
+          # hardcoding a model name that may not exist on the runner image. Runtime
+          # versions come from `simctl list runtimes` (e.g. "27.3"), not from parsing
+          # identifiers, and non-numeric parts are tolerated.
+          runtimes=$(xcrun simctl list runtimes available --json)
+          devices=$(xcrun simctl list devices available --json)
+          udid=$(jq -rn --argjson r "$runtimes" --argjson d "$devices" '
+            [ $r.runtimes[]
+              | select(.platform == "iOS" and .isAvailable)
+              | { version: (.version | split(".") | map(tonumber? // 0)),
+                  devices: [ ($d.devices[.identifier] // [])[]
+                             | select(.isAvailable and (.name | startswith("iPhone"))) ] }
+              | select(.devices | length > 0) ]
+            | sort_by(.version) | last
+            | .devices[0].udid // empty') || udid=""
           if [ -z "$udid" ]; then
             echo "::error::No available iPhone simulator found"
             xcrun simctl list devices available
