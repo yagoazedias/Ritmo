@@ -26,6 +26,21 @@ struct SessionStep: Hashable {
     let title: String
     let detail: String?
     let minutes: String
+    /// Blocos de corrida e caminhada na ordem em que acontecem, para a barra de intervalos.
+    /// Vazio quando a etapa não é um treino intervalado.
+    var segments: [IntervalSegment] = []
+    /// Legenda da barra: cada atividade do bloco com a sua duração, ex.: "Correr 1 min".
+    var legend: [IntervalLegendItem] = []
+}
+
+struct IntervalSegment: Hashable {
+    let activity: IntervalStep.Activity
+    let minutes: Int
+}
+
+struct IntervalLegendItem: Hashable {
+    let activity: IntervalStep.Activity
+    let text: String
 }
 
 extension TrainingSession {
@@ -63,19 +78,29 @@ extension TrainingSession {
             }
             let lower = block.repetitions * block.steps.reduce(0) { $0 + $1.minutes }
             let upper = block.repetitions * block.steps.reduce(0) { $0 + ($1.maxMinutes ?? $1.minutes) }
-            let title: String
-            let detail: String?
-            if block.repetitions > 1 {
-                title = "\(block.repetitions) × (\(parts.joined(separator: " + ")))"
-                detail = "Parte principal"
-            } else if block.steps.count == 1, block.steps[0].activity == .run {
-                title = "Corrida contínua"
-                detail = nil
-            } else {
-                title = parts.joined(separator: ", ")
-                detail = "Parte principal"
+            let minutes = MinutesText.short(lower...upper)
+            if block.steps.count == 1, block.repetitions == 1, block.steps[0].activity == .run {
+                steps.append(SessionStep(title: "Corrida contínua", detail: nil, minutes: minutes))
+                continue
             }
-            steps.append(SessionStep(title: title, detail: detail, minutes: MinutesText.short(lower...upper)))
+            let title = block.repetitions > 1 ? "Intervalos · \(block.repetitions)×" : "Intervalos"
+            let segments = (0..<block.repetitions).flatMap { _ in
+                block.steps.map { IntervalSegment(activity: $0.activity, minutes: $0.minutes) }
+            }
+            let legend = block.steps.map { step in
+                let duration = MinutesText.short(step.minutes...(step.maxMinutes ?? step.minutes))
+                return IntervalLegendItem(
+                    activity: step.activity,
+                    text: step.activity == .run ? "Correr \(duration)" : "Caminhar \(duration)"
+                )
+            }
+            steps.append(SessionStep(
+                title: title,
+                detail: parts.joined(separator: " + ") + (block.repetitions > 1 ? ", \(block.repetitions) vezes" : ""),
+                minutes: minutes,
+                segments: segments,
+                legend: legend
+            ))
         }
         if let cooldown {
             steps.append(SessionStep(title: "Desaquecimento", detail: nil, minutes: MinutesText.short(cooldown...cooldown)))

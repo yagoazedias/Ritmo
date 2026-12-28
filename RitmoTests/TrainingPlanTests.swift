@@ -78,9 +78,32 @@ struct TrainingPlanTests {
 
     @Test func compactStepsForIntervalWeek() throws {
         let session = try #require(plan.weeks.first { $0.weekNumber == 5 }?.sessions.first)
-        #expect(session.steps.map(\.title) == ["Aquecimento", "2 × (10 min correndo + 2 min caminhando)", "Desaquecimento"])
+        #expect(session.steps.map(\.title) == ["Aquecimento", "Intervalos · 2×", "Desaquecimento"])
         #expect(session.steps.map(\.minutes) == ["5 min", "24 min", "5 min"])
+        #expect(session.steps[1].detail == "10 min correndo + 2 min caminhando, 2 vezes")
         #expect(session.shortDurationText == "34 min")
+    }
+
+    @Test func intervalStepHasSegmentsInOrderAndLegend() throws {
+        let session = try #require(plan.weeks.first { $0.weekNumber == 1 }?.sessions.first)
+        let main = session.steps[1]
+        #expect(main.segments.count == 16)
+        #expect(main.segments.prefix(2) == [IntervalSegment(activity: .run, minutes: 1), IntervalSegment(activity: .walk, minutes: 2)])
+        #expect(main.segments.reduce(0) { $0 + $1.minutes } == 24)
+        #expect(main.legend.map(\.text) == ["Correr 1 min", "Caminhar 2 min"])
+    }
+
+    @Test func singleMixedBlockIsIntervalsWithoutRepetitionCount() throws {
+        let session = try #require(plan.weeks.first { $0.weekNumber == 6 }?.sessions.first)
+        let main = session.steps[1]
+        #expect(main.title == "Intervalos")
+        #expect(main.segments.map(\.minutes) == [15, 2, 7])
+        #expect(main.legend.map(\.text) == ["Correr 15 min", "Caminhar 2 min", "Correr 7 min"])
+    }
+
+    @Test func warmupCooldownAndContinuousRunHaveNoSegments() throws {
+        let session = try #require(plan.weeks.first { $0.weekNumber == 8 }?.sessions.first)
+        #expect(session.steps.allSatisfy { $0.segments.isEmpty })
     }
 
     @Test func compactStepsForContinuousRange() throws {
