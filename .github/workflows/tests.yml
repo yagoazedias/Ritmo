@@ -15,14 +15,15 @@ permissions:
   contents: read
 
 env:
-  # Pinned explicitly so a runner image update never silently changes the toolchain.
-  XCODE_PATH: /Applications/Xcode_26.6.app
+  # Pinned explicitly (matches local development) so a runner image update never
+  # silently changes the toolchain.
+  XCODE_PATH: /Applications/Xcode_27.3.app
   RESULT_BUNDLE: build/TestResults.xcresult
 
 jobs:
   test:
     name: Build and unit tests
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
 
     steps:
