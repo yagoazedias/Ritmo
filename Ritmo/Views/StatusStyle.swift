@@ -115,28 +115,98 @@ private struct StepRow: View {
     let step: SessionStep
 
     var body: some View {
-        HStack(spacing: 12) {
-            NumberBadge(number: number, size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(step.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Palette.ink)
-                if let detail = step.detail {
-                    Text(detail)
-                        .font(.footnote)
-                        .foregroundStyle(Palette.mutedInk)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                NumberBadge(number: number, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(step.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.ink)
+                    if let detail = step.detail, step.segments.isEmpty {
+                        Text(detail)
+                            .font(.footnote)
+                            .foregroundStyle(Palette.mutedInk)
+                    }
                 }
+                Spacer(minLength: 8)
+                Text(step.minutes)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.secondaryInk)
             }
-            Spacer(minLength: 8)
-            Text(step.minutes)
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(Palette.secondaryInk)
+            if !step.segments.isEmpty {
+                IntervalBar(segments: step.segments)
+                IntervalLegend(items: step.legend)
+            }
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
         .background(Palette.tint, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        [step.title, step.detail, step.minutes].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+extension IntervalStep.Activity {
+    /// Corrida em amarelo cheio; caminhada em um tom suave do mesmo amarelo.
+    var barColor: Color {
+        switch self {
+        case .run: Palette.sun
+        case .walk: Palette.dashedLine.opacity(0.6)
+        }
+    }
+}
+
+/// Barra com um bloco por trecho de corrida ou caminhada, com largura proporcional ao tempo.
+struct IntervalBar: View {
+    let segments: [IntervalSegment]
+    var height: CGFloat = 10
+
+    var body: some View {
+        GeometryReader { proxy in
+            let spacing: CGFloat = segments.count > 12 ? 2 : 3
+            let total = CGFloat(segments.reduce(0) { $0 + $1.minutes })
+            let available = proxy.size.width - spacing * CGFloat(max(segments.count - 1, 0))
+            HStack(spacing: spacing) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    Capsule()
+                        .fill(segment.activity.barColor)
+                        .frame(width: max(available * CGFloat(segment.minutes) / max(total, 1), 2))
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct IntervalLegend: View {
+    let items: [IntervalLegendItem]
+
+    var body: some View {
+        // Na semana 6 a corrida aparece duas vezes; a legenda mostra cada trecho na ordem.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { entries }
+            VStack(alignment: .leading, spacing: 4) { entries }
+        }
+    }
+
+    private var entries: some View {
+        ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(item.activity.barColor)
+                    .frame(width: 8, height: 8)
+                Text(item.text)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.mutedInk)
+                    .lineLimit(1)
+            }
+        }
     }
 }
 
@@ -152,4 +222,26 @@ struct NumberBadge: View {
             .frame(width: size, height: size)
             .background(Palette.sunGradient, in: RoundedRectangle(cornerRadius: size * 0.42, style: .continuous))
     }
+}
+
+#Preview("Barra de intervalos") {
+    let plan = TrainingPlan.bundled
+    ScrollView {
+        VStack(alignment: .leading, spacing: 20) {
+            ForEach([1, 3, 5, 6, 7], id: \.self) { number in
+                if let week = plan.weeks.first(where: { $0.weekNumber == number }),
+                   let session = week.sessions.first,
+                   let phase = plan.phases.first(where: { $0.weeks.contains(week) }) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Semana \(number)")
+                            .font(.headline)
+                            .foregroundStyle(Palette.ink)
+                        SessionInstructionsView(session: session, phase: phase)
+                    }
+                }
+            }
+        }
+        .padding(20)
+    }
+    .background(Palette.surface)
 }
