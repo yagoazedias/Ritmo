@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Preferência de aparência do app: seguir o sistema ou forçar claro/escuro.
 enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
@@ -14,10 +15,10 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    /// Esquema de cores a aplicar na raiz; `nil` segue o iOS.
-    var colorScheme: ColorScheme? {
+    /// Estilo aplicado às janelas; `.unspecified` segue o iOS.
+    var userInterfaceStyle: UIUserInterfaceStyle {
         switch self {
-        case .system: nil
+        case .system: .unspecified
         case .light: .light
         case .dark: .dark
         }
@@ -36,6 +37,49 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
         case .system: "circle.lefthalf.filled"
         case .light: "sun.max.fill"
         case .dark: "moon.fill"
+        }
+    }
+}
+
+extension View {
+    /// Aplica a aparência escolhida à janela do app, incluindo sheets já abertas.
+    ///
+    /// Usa `overrideUserInterfaceStyle` da janela em vez de `.preferredColorScheme`,
+    /// que não volta a seguir o sistema de forma confiável quando recebe `nil` em
+    /// tempo de execução (sheets abertas ficam presas no modo anterior).
+    func appearanceMode(_ mode: AppearanceMode) -> some View {
+        background {
+            WindowAppearance(style: mode.userInterfaceStyle)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// View invisível que repassa o estilo para a janela em que está instalada.
+private struct WindowAppearance: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIView(context: Context) -> StyleView {
+        StyleView()
+    }
+
+    func updateUIView(_ view: StyleView, context: Context) {
+        view.style = style
+    }
+
+    final class StyleView: UIView {
+        var style: UIUserInterfaceStyle = .unspecified {
+            didSet { applyStyle() }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            applyStyle()
+        }
+
+        private func applyStyle() {
+            window?.overrideUserInterfaceStyle = style
         }
     }
 }

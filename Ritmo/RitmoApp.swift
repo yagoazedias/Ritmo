@@ -31,7 +31,7 @@ struct ContentView: View {
             }
         }
         .tint(Palette.accentText)
-        .preferredColorScheme(appearance.colorScheme)
+        .appearanceMode(appearance)
         .environment(\.locale, .ptBR)
     }
 }

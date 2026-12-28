@@ -1,4 +1,4 @@
-import SwiftUI
+import UIKit
 import Testing
 @testable import Ritmo
 
@@ -18,10 +18,10 @@ struct AppearanceModeTests {
         #expect(AppearanceMode.storageKey == "appearanceMode")
     }
 
-    @Test func mapsToColorScheme() {
-        #expect(AppearanceMode.system.colorScheme == nil)
-        #expect(AppearanceMode.light.colorScheme == .light)
-        #expect(AppearanceMode.dark.colorScheme == .dark)
+    @Test func mapsToUserInterfaceStyle() {
+        #expect(AppearanceMode.system.userInterfaceStyle == .unspecified)
+        #expect(AppearanceMode.light.userInterfaceStyle == .light)
+        #expect(AppearanceMode.dark.userInterfaceStyle == .dark)
     }
 
     @Test func titlesInPortuguese() {
