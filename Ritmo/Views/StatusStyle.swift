@@ -156,11 +156,11 @@ private struct StepRow: View {
 }
 
 extension IntervalStep.Activity {
-    /// Corrida na cor da marca; caminhada em um tom suave.
+    /// Corrida na cor da marca; caminhada em azul-céu.
     var barColor: Color {
         switch self {
         case .run: Palette.sun
-        case .walk: Palette.dashedLine.opacity(0.6)
+        case .walk: Palette.sky
         }
     }
 }
