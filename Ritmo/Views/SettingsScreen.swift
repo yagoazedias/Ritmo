@@ -120,11 +120,21 @@ private struct AppearancePicker: View {
 // MARK: - Versão
 
 private extension Bundle {
-    /// Versão exibida, ex.: "1.0 (1)".
+    /// Versão exibida, ex.: "1.0 (1)". Omite o que estiver faltando; "—" se não houver nada.
     var appVersion: String {
-        let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
-        guard let build = infoDictionary?["CFBundleVersion"] as? String else { return version }
-        return "\(version) (\(build))"
+        let version = nonEmptyInfoString("CFBundleShortVersionString")
+        let build = nonEmptyInfoString("CFBundleVersion")
+        switch (version, build) {
+        case let (version?, build?): return "\(version) (\(build))"
+        case let (version?, nil): return version
+        case let (nil, build?): return "Build \(build)"
+        case (nil, nil): return "—"
+        }
+    }
+
+    private func nonEmptyInfoString(_ key: String) -> String? {
+        guard let value = infoDictionary?[key] as? String, !value.isEmpty else { return nil }
+        return value
     }
 }
 
