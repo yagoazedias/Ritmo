@@ -273,15 +273,7 @@ private struct SparkBurst: View {
         KeyframeAnimator(initialValue: 0.0, trigger: animated ? trigger : 0) { progress in
             ZStack {
                 ForEach(0..<12, id: \.self) { index in
-                    let angle = Angle.degrees(-170 + Double(index) * 30)
-                    let distance = 90 + Double(index % 3) * 26
-                    SparkleShape()
-                        .fill(Self.colors[index % Self.colors.count])
-                        .frame(width: index.isMultiple(of: 2) ? 26 : 18, height: index.isMultiple(of: 2) ? 26 : 18)
-                        .scaleEffect(0.2 + 0.8 * progress)
-                        .rotationEffect(.degrees(90 * progress))
-                        .offset(x: cos(angle.radians) * distance * progress, y: sin(angle.radians) * distance * progress)
-                        .opacity(progress <= 0 || progress >= 1 ? 0 : (progress < 0.6 ? 1 : (1 - progress) / 0.4))
+                    Spark(index: index, progress: progress, color: Self.colors[index % Self.colors.count])
                 }
             }
             .position(x: 124, y: 96)
@@ -293,6 +285,35 @@ private struct SparkBurst: View {
         }
         .frame(width: 240, height: 180)
         .allowsHitTesting(false)
+    }
+}
+
+/// Um brilho da explosão. As contas ficam em propriedades tipadas para não
+/// sobrecarregar o type-checker com uma única expressão gigante.
+private struct Spark: View {
+    let index: Int
+    let progress: Double
+    let color: Color
+
+    private var angle: Double { (-170 + Double(index) * 30) * .pi / 180 }
+    private var distance: Double { 90 + Double(index % 3) * 26 }
+    private var size: CGFloat { index.isMultiple(of: 2) ? 26 : 18 }
+
+    private var opacity: Double {
+        if progress <= 0 || progress >= 1 { return 0 }
+        if progress < 0.6 { return 1 }
+        return (1 - progress) / 0.4
+    }
+
+    var body: some View {
+        let travel: Double = distance * progress
+        SparkleShape()
+            .fill(color)
+            .frame(width: size, height: size)
+            .scaleEffect(0.2 + 0.8 * progress)
+            .rotationEffect(.degrees(90 * progress))
+            .offset(x: cos(angle) * travel, y: sin(angle) * travel)
+            .opacity(opacity)
     }
 }
 
