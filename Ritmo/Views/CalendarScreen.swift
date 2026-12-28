@@ -38,12 +38,14 @@ struct CalendarScreen: View {
                 )
 
                 VStack(spacing: 12) {
-                    HStack {
+                    AdaptiveRow(spacing: 8) {
                         Text(mode == .week ? weekTitle(schedule) : "Mês")
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Palette.ink)
                             .contentTransition(.numericText())
-                        Spacer()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    } trailing: {
                         ModePicker(mode: $mode)
                     }
                     .padding(.leading, 6)
@@ -223,7 +225,7 @@ private struct CalendarHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom) {
+            AdaptiveRow(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(month.formatted(.dateTime.year().locale(.ptBR)))
                         .font(.subheadline.weight(.semibold))
@@ -233,16 +235,16 @@ private struct CalendarHeader: View {
                         .foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: 8)
-
+            } trailing: {
                 HStack(spacing: 8) {
                     Button("Hoje", action: onToday)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .disabled(isShowingToday)
                     Button("Anterior", systemImage: "chevron.left") { onMove(-1) }
                         .labelStyle(.iconOnly)
@@ -273,6 +275,39 @@ private struct CalendarHeader: View {
     }
 }
 
+// MARK: - Linha adaptável
+
+/// Título à esquerda e controles à direita. Os controles nunca são
+/// comprimidos (o texto deles não quebra); quem cede espaço é o título,
+/// que reduz a fonte. Em tamanhos de texto de acessibilidade os controles
+/// passam para uma linha própria, abaixo do título, e podem reduzir a fonte
+/// em vez de quebrar o texto se ainda faltar largura.
+private struct AdaptiveRow<Leading: View, Trailing: View>: View {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 8
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 12) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: alignment, spacing: 0) {
+                leading
+                Spacer(minLength: spacing)
+                trailing
+                    .fixedSize()
+                    .layoutPriority(1)
+            }
+        }
+    }
+}
+
 // MARK: - Seletor Semana | Mês
 
 private struct ModePicker: View {
@@ -287,6 +322,8 @@ private struct ModePicker: View {
                 } label: {
                     Text(option.rawValue)
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(mode == option ? Palette.onSegmentThumb : Palette.secondaryInk)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 34)
