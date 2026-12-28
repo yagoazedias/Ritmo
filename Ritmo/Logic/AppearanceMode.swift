@@ -9,15 +9,10 @@ enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
     /// Chave usada no `@AppStorage`.
     static let storageKey = "appearanceMode"
 
-    /// Valor usado quando nada foi salvo (ou o valor salvo é desconhecido).
+    /// Valor usado quando nada foi salvo.
     static let defaultValue: AppearanceMode = .system
 
     var id: String { rawValue }
-
-    /// Converte o valor salvo, caindo no padrão quando ele não é reconhecido.
-    init(storedValue: String?) {
-        self = storedValue.flatMap(AppearanceMode.init(rawValue:)) ?? .defaultValue
-    }
 
     /// Esquema de cores a aplicar na raiz; `nil` segue o iOS.
     var colorScheme: ColorScheme? {

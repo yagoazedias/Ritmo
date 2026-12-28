@@ -5,18 +5,11 @@ import Testing
 struct AppearanceModeTests {
     @Test func defaultsToSystem() {
         #expect(AppearanceMode.defaultValue == .system)
-        #expect(AppearanceMode(storedValue: nil) == .system)
     }
 
     @Test(arguments: AppearanceMode.allCases)
     func rawValueRoundTrip(mode: AppearanceMode) {
         #expect(AppearanceMode(rawValue: mode.rawValue) == mode)
-        #expect(AppearanceMode(storedValue: mode.rawValue) == mode)
-    }
-
-    @Test func unknownStoredValueFallsBackToSystem() {
-        #expect(AppearanceMode(storedValue: "") == .system)
-        #expect(AppearanceMode(storedValue: "sepia") == .system)
     }
 
     @Test func rawValuesAreStable() {
