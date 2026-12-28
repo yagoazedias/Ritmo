@@ -1,44 +1,47 @@
 import SwiftUI
 import UIKit
 
-/// Cores da identidade "Suave": amarelo sobre creme no modo claro, amarelo sobre preto no escuro.
+/// Paleta "Céu": índigo e azul-céu sobre fundos neutros e frios; verde e vermelho só para estados.
+/// Os nomes `sun*` vêm da identidade anterior (amarela) e hoje representam a cor da marca (índigo).
 enum Palette {
     // Fundo
-    static let backgroundTop = Color(light: 0xFFFDF6, dark: 0x0D0D0D)
-    static let backgroundMiddle = Color(light: 0xFFF6D9, dark: 0x000000)
-    static let backgroundBottom = Color(light: 0xFFE48F, dark: 0x2A2104)
+    static let backgroundTop = Color(light: 0xF8F9FC, dark: 0x0E0F16)
+    static let backgroundMiddle = Color(light: 0xF5F6FA, dark: 0x0B0C12)
+    static let backgroundBottom = Color(light: 0xE4E9FC, dark: 0x161C3D)
 
     // Superfícies
-    static let surface = Color(light: 0xFFFFFF, dark: 0x1A1A1A)
-    static let glass = Color(light: 0xFFFFFF, dark: 0x26241E, lightAlpha: 0.6, darkAlpha: 0.7)
-    static let tint = Color(light: 0xFFF6D6, dark: 0x24211A)
-    static let line = Color(light: 0xF0E3B8, dark: 0x34302A)
-    static let dashedLine = Color(light: 0xE6C96E, dark: 0x5A4D22)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x171923)
+    static let glass = Color(light: 0xFFFFFF, dark: 0x1D2030, lightAlpha: 0.6, darkAlpha: 0.7)
+    static let tint = Color(light: 0xF3F4FA, dark: 0x1F2230)
+    static let line = Color(light: 0xE3E6F0, dark: 0x262938)
+    static let dashedLine = Color(light: 0xB9C6FF, dark: 0x3A4590)
+    /// Azul-céu claro: caminhada na barra de intervalos.
+    static let sky = Color(light: 0xB9C6FF, dark: 0x3A4590)
 
     // Texto
-    static let ink = Color(light: 0x17150F, dark: 0xF5F3EC)
-    static let secondaryInk = Color(light: 0x4D4838, dark: 0xC9C5B8)
-    static let mutedInk = Color(light: 0x77705C, dark: 0x9A9585)
-    static let faintInk = Color(light: 0xB5AE98, dark: 0x757062)
-    /// Texto de destaque legível sobre fundos claros (dourado escuro) e escuros (amarelo).
-    static let accentText = Color(light: 0x8A6400, dark: 0xFFD24D)
+    static let ink = Color(light: 0x14161F, dark: 0xF2F3F8)
+    static let secondaryInk = Color(light: 0x3C4050, dark: 0xC4C7D6)
+    static let mutedInk = Color(light: 0x6B6E7A, dark: 0x9095A8)
+    static let faintInk = Color(light: 0xA9ADBD, dark: 0x6A6F84)
+    /// Texto de destaque legível sobre fundos claros (índigo escuro) e escuros (índigo claro).
+    static let accentText = Color(light: 0x3B4CCA, dark: 0xAEB8FF)
 
     // Marca
-    static let sunLight = Color(hex: 0xFFE066)
-    static let sun = Color(hex: 0xFFC21A)
-    static let onSun = Color(hex: 0x17150F)
-    static let plannedRing = Color(light: 0xF5C842, dark: 0xC99A12)
-    /// Indicador do seletor Semana | Mês: tinta no claro, amarelo no escuro.
-    static let segmentThumb = Color(light: 0x17150F, dark: 0xFFC21A)
-    static let onSegmentThumb = Color(light: 0xFFFFFF, dark: 0x0A0A0A)
-    static let shadow = Color(light: 0x966900, dark: 0x000000, lightAlpha: 0.35, darkAlpha: 0.6)
+    static let sunLight = Color(light: 0x6574F2, dark: 0x8090FF)
+    static let sun = Color(light: 0x4B5BE0, dark: 0x6B7BFF)
+    static let onSun = Color(hex: 0xFFFFFF)
+    static let plannedRing = Color(light: 0x7C8CF5, dark: 0x8E9CFF)
+    /// Indicador do seletor Semana | Mês: tinta no claro, índigo no escuro.
+    static let segmentThumb = Color(light: 0x14161F, dark: 0x6B7BFF)
+    static let onSegmentThumb = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let shadow = Color(light: 0x2B3599, dark: 0x000000, lightAlpha: 0.25, darkAlpha: 0.6)
 
     // Estados
-    static let done = Color(hex: 0x2FBF71)
+    static let done = Color(hex: 0x22B567)
     static let doneSoft = Color(light: 0xE3F7EC, dark: 0x10301F)
     static let doneText = Color(light: 0x1F8A50, dark: 0x4ADE8A)
-    static let missedSoft = Color(light: 0xFFE3EA, dark: 0x3A1820)
-    static let missedText = Color(light: 0xC2264F, dark: 0xFF7A9A)
+    static let missedSoft = Color(light: 0xFFE8EC, dark: 0x3A1822)
+    static let missedText = Color(light: 0xD0274F, dark: 0xFF7D9C)
 
     static let sunGradient = LinearGradient(colors: [sunLight, sun], startPoint: .top, endPoint: .bottom)
 }
