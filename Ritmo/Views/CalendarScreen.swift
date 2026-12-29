@@ -19,6 +19,7 @@ struct CalendarScreen: View {
     @State private var sheetSelection: SessionSelection?
     @State private var celebration = 0
     @State private var showsToast = false
+    @State private var reportRequest: ReportRequest?
 
     private let calendar = Calendar.ritmo
 
@@ -109,6 +110,10 @@ struct CalendarScreen: View {
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(32)
         }
+        .sheet(item: $reportRequest) { request in
+            RunReportSheet(request: request) { save($0, for: request) }
+                .presentationCornerRadius(32)
+        }
         .onChange(of: mode) { _, newMode in
             if newMode == .month { displayedMonth = selectedDay }
         }
@@ -172,14 +177,32 @@ struct CalendarScreen: View {
         do {
             switch action {
             case .complete:
-                try recorder.complete(entry)
-                celebrate()
+                reportRequest = ReportRequest(entry: entry, purpose: .complete)
             case .skip:
-                try recorder.skip(entry)
+                reportRequest = ReportRequest(entry: entry, purpose: .skip)
+            case .editReport:
+                reportRequest = ReportRequest(entry: entry, purpose: .edit)
             case .remove:
                 try recorder.removeRecord(for: entry)
             case .reschedule(let date):
                 try recorder.reschedule(entry, to: date)
+            }
+        } catch {
+            assertionFailure("Falha ao registrar treino: \(error)")
+        }
+    }
+
+    private func save(_ report: RunReport, for request: ReportRequest) {
+        let recorder = TrainingRecorder(context: context, schedule: ProgramSchedule(plan: plan, records: records))
+        do {
+            switch request.purpose {
+            case .complete:
+                try recorder.complete(request.entry, report: report)
+                celebrate()
+            case .skip:
+                try recorder.skip(request.entry, report: report)
+            case .edit:
+                try recorder.updateReport(report, for: request.entry)
             }
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")
