@@ -18,6 +18,13 @@ final class TrainingRecord {
     var status: TrainingStatus
     var updatedAt: Date
 
+    // Registro do treino (todos opcionais para a migração leve do SwiftData).
+    var effort: Int?
+    var anklePain: Int?
+    var kneePain: Int?
+    var hadRain: Bool?
+    var hadExcessiveHeat: Bool?
+
     init(
         id: UUID = UUID(),
         sessionId: String,
@@ -32,5 +39,26 @@ final class TrainingRecord {
         self.completedDate = completedDate
         self.status = status
         self.updatedAt = updatedAt
+    }
+}
+
+extension TrainingRecord {
+    var report: RunReport {
+        get {
+            RunReport(
+                effort: effort,
+                anklePain: anklePain,
+                kneePain: kneePain,
+                rain: hadRain ?? false,
+                heat: hadExcessiveHeat ?? false
+            )
+        }
+        set {
+            effort = newValue.effort
+            anklePain = newValue.anklePain
+            kneePain = newValue.kneePain
+            hadRain = newValue.rain ? true : nil
+            hadExcessiveHeat = newValue.heat ? true : nil
+        }
     }
 }
