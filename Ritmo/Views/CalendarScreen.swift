@@ -12,6 +12,8 @@ struct CalendarScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var records: [TrainingRecord]
+    @Query private var adjustments: [PlanAdjustment]
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedDay = Calendar.ritmo.startOfDay(for: .now)
     @State private var displayedMonth = Date.now
@@ -24,7 +26,7 @@ struct CalendarScreen: View {
     private let calendar = Calendar.ritmo
 
     var body: some View {
-        let schedule = ProgramSchedule(plan: plan, records: records)
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
         let today = Date.now
 
         ScrollView {
@@ -74,6 +76,16 @@ struct CalendarScreen: View {
                 .padding(14)
                 .glassBackground()
 
+                if let adjustment = adjustments.bannerAdjustment {
+                    AdjustmentBanner(
+                        adjustment: adjustment,
+                        onAcknowledge: { updateAdjustment { try $0.acknowledge(adjustment) } },
+                        onUndo: { updateAdjustment { try $0.undo(adjustment) } },
+                        onConfirmPainFree: { updateAdjustment { try $0.confirmPainFree(adjustment) } }
+                    )
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
                 DayDetailCard(
                     day: selectedDay,
                     schedule: schedule,
@@ -114,6 +126,11 @@ struct CalendarScreen: View {
             RunReportSheet(request: request) { save($0, for: request) }
                 .presentationCornerRadius(32)
         }
+        .task { adaptPlan() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { adaptPlan() }
+        }
+        .animation(.ritmoSpring, value: adjustments.bannerAdjustment?.key)
         .onChange(of: mode) { _, newMode in
             if newMode == .month { displayedMonth = selectedDay }
         }
@@ -193,7 +210,10 @@ struct CalendarScreen: View {
     }
 
     private func save(_ report: RunReport, for request: ReportRequest) {
-        let recorder = TrainingRecorder(context: context, schedule: ProgramSchedule(plan: plan, records: records))
+        let recorder = TrainingRecorder(
+            context: context,
+            schedule: ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
+        )
         do {
             switch request.purpose {
             case .complete:
@@ -208,8 +228,27 @@ struct CalendarScreen: View {
             case .edit:
                 try recorder.updateReport(report, for: request.entry)
             }
+            adaptPlan()
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")
+        }
+    }
+
+    // MARK: Adaptação do plano
+
+    private func adaptPlan() {
+        do {
+            try PlanAdaptationService(context: context, plan: plan).run()
+        } catch {
+            assertionFailure("Falha ao adaptar o plano: \(error)")
+        }
+    }
+
+    private func updateAdjustment(_ change: (PlanAdaptationService) throws -> Void) {
+        do {
+            try withAnimation(.ritmoSpring) { try change(PlanAdaptationService(context: context, plan: plan)) }
+        } catch {
+            assertionFailure("Falha ao atualizar ajuste: \(error)")
         }
     }
 
