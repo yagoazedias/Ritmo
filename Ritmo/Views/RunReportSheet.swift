@@ -139,6 +139,7 @@ struct RunReportSheet: View {
 /// "Limpar" volta para sem registro.
 private struct EffortSlider: View {
     @Binding var value: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let range = EffortScale.range
 
@@ -150,7 +151,7 @@ private struct EffortSlider: View {
                     EffortMascot(effort: current)
                     Spacer()
                 }
-                .transition(.scale(scale: 0.4, anchor: .bottom).combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .bottom).combined(with: .opacity))
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -160,7 +161,7 @@ private struct EffortSlider: View {
                         set: { newValue in
                             let number = Int(newValue.rounded())
                             if value == nil {
-                                withAnimation(.spring(duration: 0.45, bounce: 0.4)) { value = number }
+                                withAnimation(reduceMotion ? .smooth : .spring(duration: 0.45, bounce: 0.4)) { value = number }
                             } else {
                                 value = number
                             }
@@ -174,6 +175,11 @@ private struct EffortSlider: View {
                     Text("1").font(.caption).foregroundStyle(Palette.mutedInk)
                 } maximumValueLabel: {
                     Text("10").font(.caption).foregroundStyle(Palette.mutedInk)
+                } onEditingChanged: { editing in
+                    // Tocar no controle sem arrastar registra o 5 em que ele está.
+                    if editing, value == nil {
+                        withAnimation(reduceMotion ? .smooth : .spring(duration: 0.45, bounce: 0.4)) { value = 5 }
+                    }
                 }
                 .tint(value.map(color) ?? Palette.line)
                 .opacity(value == nil ? 0.6 : 1)
@@ -267,7 +273,7 @@ private struct PainButton: View {
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(value == nil ? Color.clear : Palette.missedText.opacity(0.6), lineWidth: 2)
+                    .strokeBorder((value ?? 0) > 0 ? Palette.missedText.opacity(0.6) : Color.clear, lineWidth: 2)
             }
         }
         .buttonStyle(.plain)

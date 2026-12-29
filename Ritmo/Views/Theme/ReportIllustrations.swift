@@ -29,7 +29,7 @@ struct EffortMascot: View {
     private var mood: Mood { Mood(effort: effort) }
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, _ in
                 MascotDrawing(mood: mood, effort: effort, time: time).draw(in: &context)
@@ -175,7 +175,7 @@ private struct MascotDrawing {
         let ink = GraphicsContext.Shading.color(MascotColor.face)
         let line = StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
 
-        // Bochechas coradas a partir do difícil.
+        // Bochechas: rosadas no leve (sorrindo) e coradas a partir do difícil.
         if [.strained, .gasping, .melting].contains(mood) || mood == .happy {
             for eye in eyes {
                 context.fill(
@@ -332,14 +332,17 @@ struct InjuryIllustration: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hurt: Double = 0
 
+    /// Dor 0 é "sem dor": a ilustração só se machuca a partir de 1.
+    private var isHurt: Bool { (pain ?? 0) > 0 }
+
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || pain == nil)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion || !isHurt)) { timeline in
             let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
             InjuryCanvas(joint: joint, hurt: hurt, intensity: Double(pain ?? 0) / 10, time: time)
         }
         .frame(width: 120, height: 96)
         // Ao marcar a dor, a perna treme.
-        .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? false : pain != nil) { view, shake in
+        .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? false : isHurt) { view, shake in
             view.offset(x: shake)
         } keyframes: { _ in
             CubicKeyframe(-5, duration: 0.05)
@@ -348,9 +351,9 @@ struct InjuryIllustration: View {
             CubicKeyframe(3, duration: 0.08)
             SpringKeyframe(0, duration: 0.25)
         }
-        .onAppear { hurt = pain == nil ? 0 : 1 }
-        .onChange(of: pain == nil) { _, isNil in
-            withAnimation(reduceMotion ? .none : .spring(duration: 0.55, bounce: 0.45)) { hurt = isNil ? 0 : 1 }
+        .onAppear { hurt = isHurt ? 1 : 0 }
+        .onChange(of: isHurt) { _, hurting in
+            withAnimation(reduceMotion ? .none : .spring(duration: 0.55, bounce: 0.45)) { hurt = hurting ? 1 : 0 }
         }
         .accessibilityHidden(true)
     }
