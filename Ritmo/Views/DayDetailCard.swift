@@ -55,6 +55,9 @@ struct SessionCard: View {
                         if let duration = entry.session.shortDurationText {
                             Chip(text: duration, foreground: Palette.secondaryInk, background: Palette.tint)
                         }
+                        if entry.isRepeat {
+                            Chip(text: "Repetição", foreground: Palette.secondaryInk, background: Palette.tint)
+                        }
                     }
                     Text("Treino \(entry.session.sessionNumber) de \(entry.week.sessions.count)")
                         .font(.title2.weight(.bold))
@@ -78,6 +81,10 @@ struct SessionCard: View {
                 SneakerIllustration(width: 128, hopTrigger: celebration)
                     .padding(.trailing, -10)
                     .padding(.top, -6)
+            }
+
+            if entry.status != .pending {
+                ReportCallout(entry: entry) { onAction(.editReport) }
             }
 
             SessionInstructionsView(session: entry.session, phase: entry.phase)

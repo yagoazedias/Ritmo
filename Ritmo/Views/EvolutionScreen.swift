@@ -4,10 +4,11 @@ import SwiftUI
 struct EvolutionScreen: View {
     @Environment(\.trainingPlan) private var plan
     @Query private var records: [TrainingRecord]
+    @Query private var adjustments: [PlanAdjustment]
     @State private var expandedWeeks: Set<Int> = []
 
     var body: some View {
-        let schedule = ProgramSchedule(plan: plan, records: records)
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
         let today = Date.now
         let currentWeek = currentWeekNumber(schedule, today: today)
 
@@ -298,13 +299,16 @@ struct WeekRow: View {
                         Text("Treino \(entry.session.sessionNumber)")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Palette.ink)
+                        if entry.isRepeat {
+                            Chip(text: "Repetição")
+                        }
                         Spacer()
                         Text(entry.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(.ptBR)))
                             .font(.subheadline)
                             .foregroundStyle(Palette.mutedInk)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Treino \(entry.session.sessionNumber), \(entry.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.ptBR))), \(state.label)")
+                    .accessibilityLabel("Treino \(entry.session.sessionNumber)\(entry.isRepeat ? ", repetição" : ""), \(entry.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.ptBR))), \(state.label)")
                 }
             }
         }
@@ -314,7 +318,7 @@ struct WeekRow: View {
     }
 }
 
-/// Selo da semana: verde com visto se concluída, amarelo pulsando se em andamento.
+/// Selo da semana: verde com visto se concluída, índigo pulsando se em andamento.
 private struct WeekBadge: View {
     let number: Int
     let status: WeekStatus

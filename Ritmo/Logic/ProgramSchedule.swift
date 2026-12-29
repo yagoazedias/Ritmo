@@ -19,69 +19,169 @@ enum WeekStatus: Equatable, Sendable {
     case incomplete
 }
 
-/// Uma sessão do plano combinada com seu registro (data efetiva e status).
+/// Uma ocorrência de sessão do plano combinada com seu registro (data efetiva e status).
+///
+/// Cada sessão do plano aparece uma vez com `key == session.id`. Ajustes podem inserir repetições,
+/// com chave `"<id>#<ajuste>"`, que reaproveitam a prescrição da sessão original.
 struct ScheduledSession: Identifiable, Hashable {
     let session: TrainingSession
     let week: TrainingWeek
     let phase: TrainingPhase
-    /// Data efetiva: a reagendada, se houver, ou a calculada pelo plano.
+    /// Data efetiva: a registrada, a calculada pelo plano ou a redistribuída por um ajuste.
     let date: Date
     let plannedDate: Date
     let status: TrainingStatus
+    /// Eventos registrados ao concluir ou ao marcar como não feito.
+    var report: RunReport = .empty
+    /// Chave da ocorrência. É o `sessionId` gravado no `TrainingRecord`.
+    var key: String = ""
+    /// Ajuste que inseriu esta repetição, ou `nil` para a ocorrência original do plano.
+    var adjustmentKey: String?
 
-    var id: String { session.id }
+    var id: String { key.isEmpty ? session.id : key }
+    var isRepeat: Bool { adjustmentKey != nil }
+    /// Movido manualmente para longe da data prevista (a do plano ou a redistribuída por um ajuste).
     var isRescheduled: Bool { date != plannedDate }
 }
 
-/// Combina o plano estático com os registros do usuário. Valor imutável e sem efeitos colaterais.
+/// Combina o plano estático, os registros do usuário e os ajustes automáticos.
+/// Valor imutável e sem efeitos colaterais.
 struct ProgramSchedule {
     /// Dias após a segunda-feira para cada sessão: segunda, quarta, sexta, e depois os demais.
     static let defaultDayOffsets = [0, 2, 4, 5, 1, 3, 6]
+    /// Dias da semana de treino ao redistribuir datas (seg, qua, sex), no padrão do `Calendar`.
+    static let trainingWeekdays: Set<Int> = [2, 4, 6]
 
     let plan: TrainingPlan
     let calendar: Calendar
     let startDate: Date
-    /// Todas as sessões, ordenadas por data efetiva.
+    /// Todas as ocorrências, na ordem do programa (que, sem reagendamentos manuais, é a ordem das datas).
+    let sequence: [ScheduledSession]
+    /// Todas as ocorrências, ordenadas por data efetiva.
     let entries: [ScheduledSession]
+    let adjustments: [AdjustmentSpec]
 
-    init(plan: TrainingPlan, records: [TrainingRecord], calendar: Calendar = .ritmo) {
+    init(
+        plan: TrainingPlan,
+        records: [TrainingRecord],
+        adjustments: [AdjustmentSpec] = [],
+        today: Date = .now,
+        calendar: Calendar = .ritmo
+    ) {
         self.plan = plan
         self.calendar = calendar
         let start = plan.startDay(in: calendar)
         self.startDate = start
+        let active = adjustments.filter(\.isActive).sorted { $0.createdAt < $1.createdAt }
+        self.adjustments = adjustments
 
         let recordsBySession = Dictionary(records.map { ($0.sessionId, $0) }) {
             $0.updatedAt >= $1.updatedAt ? $0 : $1
         }
 
-        var entries: [ScheduledSession] = []
+        // 1. Sequência: o plano em ordem, com as repetições inseridas pelos ajustes.
+        struct Slot {
+            let key: String
+            let session: TrainingSession
+            let week: TrainingWeek
+            let phase: TrainingPhase
+            let adjustmentKey: String?
+        }
+        var lookup: [String: (TrainingSession, TrainingWeek, TrainingPhase)] = [:]
+        var slots: [Slot] = []
         for phase in plan.phases {
             for week in phase.weeks {
                 for session in week.sessions {
-                    let planned = Self.defaultDate(
-                        week: week.weekNumber, session: session.sessionNumber, start: start, calendar: calendar
-                    )
-                    let record = recordsBySession[session.id]
-                    entries.append(ScheduledSession(
-                        session: session,
-                        week: week,
-                        phase: phase,
-                        date: record.map { calendar.startOfDay(for: $0.scheduledDate) } ?? planned,
-                        plannedDate: planned,
-                        status: record?.status ?? .pending
-                    ))
+                    lookup[session.id] = (session, week, phase)
+                    slots.append(Slot(key: session.id, session: session, week: week, phase: phase, adjustmentKey: nil))
                 }
             }
         }
-        self.entries = entries.sorted {
-            ($0.date, $0.week.weekNumber, $0.session.sessionNumber)
-                < ($1.date, $1.week.weekNumber, $1.session.sessionNumber)
+        var anchors: [String: AdjustmentSpec] = [:]
+        for adjustment in active {
+            guard let index = slots.firstIndex(where: { $0.key == adjustment.insertAfterKey }) else { continue }
+            let inserted = adjustment.repeatSessionIds.compactMap { id -> Slot? in
+                guard let (session, week, phase) = lookup[id] else { return nil }
+                return Slot(key: "\(id)#\(adjustment.key)", session: session, week: week, phase: phase,
+                            adjustmentKey: adjustment.key)
+            }
+            slots.insert(contentsOf: inserted, at: index + 1)
+            // Vale o ajuste mais recente para cada ponto; ajustes anteriores no mesmo ponto já
+            // ficaram para trás das novas repetições.
+            anchors[adjustment.insertAfterKey] = adjustment
         }
+
+        // 2. Datas. Até o primeiro ajuste, vale a data do plano. Depois de cada ponto de ajuste,
+        // os treinos sem data registrada seguem em seg/qua/sex, com um dia de descanso entre eles.
+        let todayStart = calendar.startOfDay(for: today)
+        var entries: [ScheduledSession] = []
+        var flowing = false
+        var minimumNext: Date?
+        var previous: Date?
+        for slot in slots {
+            let record = recordsBySession[slot.key]
+            let planned = Self.defaultDate(
+                week: slot.week.weekNumber, session: slot.session.sessionNumber, start: start, calendar: calendar
+            )
+            // Data "natural" da ocorrência: a do plano ou, depois de um ajuste, a redistribuída.
+            // Um registro (reagendamento manual ou resultado) prevalece sobre ela.
+            let natural: Date
+            if flowing, let previous {
+                let earliest = max(minimumNext ?? .distantPast, calendar.date(byAdding: .day, value: 2, to: previous)!)
+                natural = Self.nextTrainingDay(onOrAfter: earliest, calendar: calendar)
+                minimumNext = nil
+            } else {
+                natural = planned
+            }
+            let date = record.map { calendar.startOfDay(for: $0.scheduledDate) } ?? natural
+            entries.append(ScheduledSession(
+                session: slot.session,
+                week: slot.week,
+                phase: slot.phase,
+                date: date,
+                plannedDate: natural,
+                status: record?.status ?? .pending,
+                report: record?.report ?? .empty,
+                key: slot.key,
+                adjustmentKey: slot.adjustmentKey
+            ))
+            previous = date
+            if let anchor = anchors[slot.key] {
+                flowing = true
+                minimumNext = Self.resumeDate(for: anchor, after: date, today: todayStart, calendar: calendar)
+            }
+        }
+        self.sequence = entries
+        self.entries = entries.enumerated().sorted {
+            ($0.element.date, $0.offset) < ($1.element.date, $1.offset)
+        }.map(\.element)
     }
 
     static func defaultDate(week: Int, session: Int, start: Date, calendar: Calendar) -> Date {
         let offset = defaultDayOffsets[max(0, session - 1) % defaultDayOffsets.count]
         return calendar.date(byAdding: .day, value: (week - 1) * 7 + offset, to: start)!
+    }
+
+    /// Primeiro dia de treino (seg, qua ou sex) a partir de `date`, inclusive.
+    static func nextTrainingDay(onOrAfter date: Date, calendar: Calendar) -> Date {
+        var day = calendar.startOfDay(for: date)
+        while !trainingWeekdays.contains(calendar.component(.weekday, from: day)) {
+            day = calendar.date(byAdding: .day, value: 1, to: day)!
+        }
+        return day
+    }
+
+    /// Pausa por dor sem confirmação: os treinos seguintes ficam para depois de amanhã, no mínimo
+    /// 3 dias após o treino com dor. Confirmada, vale a confirmação (respeitando os mesmos 3 dias).
+    static let minimumPainPauseDays = 3
+
+    private static func resumeDate(for adjustment: AdjustmentSpec, after date: Date, today: Date, calendar: Calendar) -> Date? {
+        guard adjustment.requiresConfirmation else { return adjustment.resumeDate }
+        let afterPause = calendar.date(byAdding: .day, value: minimumPainPauseDays, to: date)!
+        if let confirmedAt = adjustment.confirmedAt {
+            return max(afterPause, calendar.startOfDay(for: confirmedAt))
+        }
+        return max(afterPause, calendar.date(byAdding: .day, value: 1, to: today)!)
     }
 
     // MARK: - Consultas
@@ -94,24 +194,41 @@ struct ProgramSchedule {
         entries.filter { calendar.isDate($0.date, inSameDayAs: day) }
     }
 
+    /// Ocorrências de uma semana do plano, incluindo repetições, em ordem de data.
     func entries(inWeek weekNumber: Int) -> [ScheduledSession] {
         entries.filter { $0.week.weekNumber == weekNumber }
-            .sorted { $0.session.sessionNumber < $1.session.sessionNumber }
     }
 
-    /// Semana do programa que contém `day`, ou `nil` fora do período do programa.
+    /// Último dia do programa: o fim da semana do último treino (o plano pode ter sido esticado).
+    var endDate: Date {
+        let planEnd = calendar.date(byAdding: .day, value: plan.totalWeeks * 7 - 1, to: startDate)!
+        guard let last = entries.last?.date, last > planEnd else { return planEnd }
+        let weekStart = calendar.dateInterval(of: .weekOfYear, for: last)?.start ?? last
+        return calendar.date(byAdding: .day, value: 6, to: weekStart)!
+    }
+
+    /// Semana do plano em andamento em `day`: a dos treinos daquela semana do calendário ou, se
+    /// não houver, a do último treino anterior. `nil` fora do período do programa.
     func weekNumber(containing day: Date) -> Int? {
-        let days = calendar.dateComponents([.day], from: startDate, to: calendar.startOfDay(for: day)).day ?? -1
-        guard days >= 0, days < plan.totalWeeks * 7 else { return nil }
-        return days / 7 + 1
+        let day = calendar.startOfDay(for: day)
+        guard day >= startDate, day <= endDate else { return nil }
+        if let interval = calendar.dateInterval(of: .weekOfYear, for: day),
+           let first = entries.first(where: { interval.contains($0.date) }) {
+            return first.week.weekNumber
+        }
+        return entries.last(where: { $0.date <= day })?.week.weekNumber ?? 1
     }
 
+    /// Período coberto pelos treinos de uma semana do plano (de segunda a domingo).
     func dateRange(ofWeek weekNumber: Int) -> ClosedRange<Date> {
-        let start = calendar.date(byAdding: .day, value: (weekNumber - 1) * 7, to: startDate)!
-        return start...calendar.date(byAdding: .day, value: 6, to: start)!
+        let dates = entries(inWeek: weekNumber).map(\.date)
+        let fallback = calendar.date(byAdding: .day, value: (weekNumber - 1) * 7, to: startDate)!
+        let first = dates.min() ?? fallback
+        let last = dates.max() ?? fallback
+        let start = calendar.dateInterval(of: .weekOfYear, for: first)?.start ?? first
+        let lastWeekStart = calendar.dateInterval(of: .weekOfYear, for: last)?.start ?? last
+        return start...calendar.date(byAdding: .day, value: 6, to: lastWeekStart)!
     }
-
-    var endDate: Date { dateRange(ofWeek: plan.totalWeeks).upperBound }
 
     func isFuture(_ entry: ScheduledSession, today: Date) -> Bool {
         entry.date > calendar.startOfDay(for: today)
@@ -126,8 +243,30 @@ struct ProgramSchedule {
         switch entry.status {
         case .completed: .completed
         case .skipped: .skipped
-        case .pending: entry.date < calendar.startOfDay(for: today) ? .pending : .planned
+        case .pending:
+            if entry.date >= calendar.startOfDay(for: today) {
+                .planned
+            } else if hasLaterOccurrence(of: entry) {
+                // Um ajuste já repôs este treino mais adiante: não há o que confirmar aqui.
+                .skipped
+            } else {
+                .pending
+            }
         }
+    }
+
+    private func hasLaterOccurrence(of entry: ScheduledSession) -> Bool {
+        guard let index = sequence.firstIndex(where: { $0.id == entry.id }) else { return false }
+        return sequence[(index + 1)...].contains { $0.session.id == entry.session.id }
+    }
+
+    /// Dá para desfazer sem perder nada: nenhuma repetição do ajuste tem resultado e nenhum outro
+    /// ajuste ativo depende delas.
+    func canUndo(_ adjustment: AdjustmentSpec) -> Bool {
+        guard adjustment.isActive else { return false }
+        let repeatKeys = Set(sequence.filter { $0.adjustmentKey == adjustment.key }.map(\.id))
+        if sequence.contains(where: { repeatKeys.contains($0.id) && $0.status != .pending }) { return false }
+        return !adjustments.contains { $0.isActive && $0.key != adjustment.key && repeatKeys.contains($0.insertAfterKey) }
     }
 
     func dayState(on day: Date, today: Date) -> DayState {
@@ -145,7 +284,7 @@ struct ProgramSchedule {
     /// O status da semana depende apenas dos registros: o passar do tempo nunca a conclui.
     func status(ofWeek weekNumber: Int, today: Date) -> WeekStatus {
         let weekEntries = entries(inWeek: weekNumber)
-        if !weekEntries.isEmpty, weekEntries.allSatisfy({ $0.status == .completed }) {
+        if let week = weekEntries.first?.week, completedCount(inWeek: weekNumber) == week.sessions.count {
             return .completed
         }
         let range = dateRange(ofWeek: weekNumber)
@@ -155,8 +294,9 @@ struct ProgramSchedule {
         return .inProgress
     }
 
+    /// Sessões distintas da semana concluídas ao menos uma vez (repetições não contam em dobro).
     func completedCount(inWeek weekNumber: Int) -> Int {
-        entries(inWeek: weekNumber).filter { $0.status == .completed }.count
+        Set(entries(inWeek: weekNumber).filter { $0.status == .completed }.map(\.session.id)).count
     }
 
     /// Próximo treino pendente a partir de hoje (inclusive).

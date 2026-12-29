@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tênis amarelo "de massinha" que flutua devagar. A cada mudança de `hopTrigger`
+/// Tênis índigo "de massinha" que flutua devagar. A cada mudança de `hopTrigger`
 /// ele dá um pulinho e solta brilhos. Desenhado em um espaço de 240 × 180 pontos.
 struct SneakerIllustration: View {
     var width: CGFloat = 240
@@ -80,7 +80,7 @@ private struct HopValues {
 private struct SneakerShadow: View {
     var body: some View {
         Ellipse()
-            .fill(Color(hex: 0x5A4000, alpha: 0.22))
+            .fill(Color(hex: 0x1B2470, alpha: 0.22))
             .frame(width: 168, height: 18)
             .blur(radius: 6)
             .position(x: 122, y: 166)
@@ -105,7 +105,7 @@ private struct SneakerShoe: View {
             tongue.addQuadCurve(to: CGPoint(x: 130, y: 50), control: CGPoint(x: 112, y: 38))
             tongue.addLine(to: CGPoint(x: 134, y: 64))
             tongue.closeSubpath()
-            context.fill(tongue, with: .color(Color(hex: 0xF0AE00)))
+            context.fill(tongue, with: .color(Color(hex: 0x3B4CCA)))
 
             // Cabedal
             var upper = Path()
@@ -119,9 +119,9 @@ private struct SneakerShoe: View {
             upper.closeSubpath()
             context.fill(upper, with: .radialGradient(
                 Gradient(stops: [
-                    .init(color: Color(hex: 0xFFEB99), location: 0),
-                    .init(color: Color(hex: 0xFFC81F), location: 0.55),
-                    .init(color: Color(hex: 0xE39500), location: 1),
+                    .init(color: Color(hex: 0xC9D2FF), location: 0),
+                    .init(color: Color(hex: 0x6B7BFF), location: 0.55),
+                    .init(color: Color(hex: 0x3442B8), location: 1),
                 ]),
                 center: CGPoint(x: 104, y: 74), startRadius: 0, endRadius: 143
             ))
@@ -130,13 +130,13 @@ private struct SneakerShoe: View {
             context.drawLayer { layer in
                 layer.translateBy(x: 94, y: 60)
                 layer.rotate(by: .degrees(-6))
-                layer.fill(Path(ellipseIn: CGRect(x: -20, y: -6.5, width: 40, height: 13)), with: .color(Color(hex: 0x3A2A00)))
+                layer.fill(Path(ellipseIn: CGRect(x: -20, y: -6.5, width: 40, height: 13)), with: .color(Color(hex: 0x141A4D)))
             }
 
             // Reforço do calcanhar
             context.fill(
                 Path(roundedRect: CGRect(x: 36, y: 76, width: 13, height: 34), cornerRadius: 6.5),
-                with: .linearGradient(Gradient(colors: [Color(hex: 0xFFC59A), Color(hex: 0xFF8A3D)]),
+                with: .linearGradient(Gradient(colors: [Color(hex: 0xD6DEFF), Color(hex: 0x8E9CFF)]),
                                       startPoint: CGPoint(x: 38, y: 78), endPoint: CGPoint(x: 49, y: 110))
             )
 
@@ -152,7 +152,7 @@ private struct SneakerShoe: View {
             var stripe = Path()
             stripe.move(to: CGPoint(x: 70, y: 108))
             stripe.addQuadCurve(to: CGPoint(x: 170, y: 108), control: CGPoint(x: 120, y: 96))
-            context.stroke(stripe, with: .color(Color(hex: 0x17150F)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            context.stroke(stripe, with: .color(Color(hex: 0x14161F)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
 
             // Brilhos de massinha
             for (center, size, angle, alpha) in [
@@ -180,7 +180,7 @@ private struct SneakerShoe: View {
             sole.addCurve(to: CGPoint(x: 28, y: 129), control1: CGPoint(x: 34, y: 147), control2: CGPoint(x: 28, y: 139))
             sole.closeSubpath()
             context.fill(sole, with: .linearGradient(
-                Gradient(colors: [.white, Color(hex: 0xF3E8C6)]),
+                Gradient(colors: [.white, Color(hex: 0xE6EAF5)]),
                 startPoint: CGPoint(x: 0, y: 112), endPoint: CGPoint(x: 0, y: 147)
             ))
 
@@ -191,7 +191,7 @@ private struct SneakerShoe: View {
             tread.addLine(to: CGPoint(x: 45, y: 148))
             tread.addCurve(to: CGPoint(x: 32, y: 138), control1: CGPoint(x: 38, y: 148), control2: CGPoint(x: 34, y: 144))
             tread.closeSubpath()
-            context.fill(tread, with: .color(Color(hex: 0xE8CF85)))
+            context.fill(tread, with: .color(Color(hex: 0xB3BEDF)))
 
             context.fill(Path(ellipseIn: CGRect(x: 60, y: 118.6, width: 120, height: 4.8)), with: .color(.white.opacity(0.9)))
         }
@@ -232,8 +232,8 @@ private struct SneakerSparkles: View {
     private let items: [Item] = [
         Item(id: 0, center: CGPoint(x: 200, y: 47), size: 34, color: Palette.sun, isStar: true, delay: 0),
         Item(id: 1, center: CGPoint(x: 42, y: 36), size: 20, color: Palette.sun, isStar: true, delay: 0.6),
-        Item(id: 2, center: CGPoint(x: 222, y: 78), size: 8, color: Color(hex: 0xFF8A3D), isStar: false, delay: 1.1),
-        Item(id: 3, center: CGPoint(x: 168, y: 22), size: 6, color: Color(hex: 0xFF8A3D), isStar: false, delay: 0.3),
+        Item(id: 2, center: CGPoint(x: 222, y: 78), size: 8, color: Color(hex: 0x8E9CFF), isStar: false, delay: 1.1),
+        Item(id: 3, center: CGPoint(x: 168, y: 22), size: 6, color: Color(hex: 0x8E9CFF), isStar: false, delay: 0.3),
         Item(id: 4, center: CGPoint(x: 20, y: 70), size: 7, color: Color(hex: 0xFF8FB1), isStar: false, delay: 1.6),
     ]
 
@@ -267,21 +267,13 @@ private struct SparkBurst: View {
     let trigger: Int
     let animated: Bool
 
-    private static let colors: [Color] = [Palette.sun, Color(hex: 0xFF8A3D), Color(hex: 0xFF8FB1), Palette.sun, Palette.done]
+    private static let colors: [Color] = [Palette.sun, Color(hex: 0x8E9CFF), Color(hex: 0xFF8FB1), Palette.sun, Palette.done]
 
     var body: some View {
         KeyframeAnimator(initialValue: 0.0, trigger: animated ? trigger : 0) { progress in
             ZStack {
                 ForEach(0..<12, id: \.self) { index in
-                    let angle = Angle.degrees(-170 + Double(index) * 30)
-                    let distance = 90 + Double(index % 3) * 26
-                    SparkleShape()
-                        .fill(Self.colors[index % Self.colors.count])
-                        .frame(width: index.isMultiple(of: 2) ? 26 : 18, height: index.isMultiple(of: 2) ? 26 : 18)
-                        .scaleEffect(0.2 + 0.8 * progress)
-                        .rotationEffect(.degrees(90 * progress))
-                        .offset(x: cos(angle.radians) * distance * progress, y: sin(angle.radians) * distance * progress)
-                        .opacity(progress <= 0 || progress >= 1 ? 0 : (progress < 0.6 ? 1 : (1 - progress) / 0.4))
+                    Spark(index: index, progress: progress, color: Self.colors[index % Self.colors.count])
                 }
             }
             .position(x: 124, y: 96)
@@ -293,6 +285,35 @@ private struct SparkBurst: View {
         }
         .frame(width: 240, height: 180)
         .allowsHitTesting(false)
+    }
+}
+
+/// Um brilho da explosão. As contas ficam em propriedades tipadas para não
+/// sobrecarregar o type-checker com uma única expressão gigante.
+private struct Spark: View {
+    let index: Int
+    let progress: Double
+    let color: Color
+
+    private var angle: Double { (-170 + Double(index) * 30) * .pi / 180 }
+    private var distance: Double { 90 + Double(index % 3) * 26 }
+    private var size: CGFloat { index.isMultiple(of: 2) ? 26 : 18 }
+
+    private var opacity: Double {
+        if progress <= 0 || progress >= 1 { return 0 }
+        if progress < 0.6 { return 1 }
+        return (1 - progress) / 0.4
+    }
+
+    var body: some View {
+        let travel: Double = distance * progress
+        SparkleShape()
+            .fill(color)
+            .frame(width: size, height: size)
+            .scaleEffect(0.2 + 0.8 * progress)
+            .rotationEffect(.degrees(90 * progress))
+            .offset(x: cos(angle) * travel, y: sin(angle) * travel)
+            .opacity(opacity)
     }
 }
 

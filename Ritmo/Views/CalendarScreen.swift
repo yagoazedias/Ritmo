@@ -12,6 +12,8 @@ struct CalendarScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var records: [TrainingRecord]
+    @Query private var adjustments: [PlanAdjustment]
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedDay = Calendar.ritmo.startOfDay(for: .now)
     @State private var displayedMonth = Date.now
@@ -19,11 +21,12 @@ struct CalendarScreen: View {
     @State private var sheetSelection: SessionSelection?
     @State private var celebration = 0
     @State private var showsToast = false
+    @State private var reportRequest: ReportRequest?
 
     private let calendar = Calendar.ritmo
 
     var body: some View {
-        let schedule = ProgramSchedule(plan: plan, records: records)
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
         let today = Date.now
 
         ScrollView {
@@ -38,12 +41,14 @@ struct CalendarScreen: View {
                 )
 
                 VStack(spacing: 12) {
-                    HStack {
+                    AdaptiveRow(spacing: 8, titleMinimumScale: 0.7) {
                         Text(mode == .week ? weekTitle(schedule) : "Mês")
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Palette.ink)
                             .contentTransition(.numericText())
-                        Spacer()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    } trailing: {
                         ModePicker(mode: $mode)
                     }
                     .padding(.leading, 6)
@@ -70,6 +75,17 @@ struct CalendarScreen: View {
                 }
                 .padding(14)
                 .glassBackground()
+
+                if let adjustment = adjustments.bannerAdjustment {
+                    AdjustmentBanner(
+                        adjustment: adjustment,
+                        canUndo: schedule.canUndo(adjustment.spec),
+                        onAcknowledge: { updateAdjustment { try $0.acknowledge(adjustment) } },
+                        onUndo: { updateAdjustment { try $0.undo(adjustment) } },
+                        onConfirmPainFree: { updateAdjustment { try $0.confirmPainFree(adjustment) } }
+                    )
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
 
                 DayDetailCard(
                     day: selectedDay,
@@ -107,6 +123,15 @@ struct CalendarScreen: View {
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(32)
         }
+        .sheet(item: $reportRequest) { request in
+            RunReportSheet(request: request) { save($0, for: request) }
+                .presentationCornerRadius(32)
+        }
+        .task { adaptPlan() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { adaptPlan() }
+        }
+        .animation(.ritmoSpring, value: adjustments.bannerAdjustment?.key)
         .onChange(of: mode) { _, newMode in
             if newMode == .month { displayedMonth = selectedDay }
         }
@@ -170,10 +195,11 @@ struct CalendarScreen: View {
         do {
             switch action {
             case .complete:
-                try recorder.complete(entry)
-                celebrate()
+                reportRequest = ReportRequest(entry: entry, purpose: .complete)
             case .skip:
-                try recorder.skip(entry)
+                reportRequest = ReportRequest(entry: entry, purpose: .skip)
+            case .editReport:
+                reportRequest = ReportRequest(entry: entry, purpose: .edit)
             case .remove:
                 try recorder.removeRecord(for: entry)
             case .reschedule(let date):
@@ -181,6 +207,49 @@ struct CalendarScreen: View {
             }
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")
+        }
+    }
+
+    private func save(_ report: RunReport, for request: ReportRequest) {
+        let recorder = TrainingRecorder(
+            context: context,
+            schedule: ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
+        )
+        do {
+            switch request.purpose {
+            case .complete:
+                try recorder.complete(request.entry, report: report)
+                // Espera a folha sair da frente para a comemoração aparecer inteira.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    celebrate()
+                }
+            case .skip:
+                try recorder.skip(request.entry, report: report)
+            case .edit:
+                try recorder.updateReport(report, for: request.entry)
+            }
+            adaptPlan()
+        } catch {
+            assertionFailure("Falha ao registrar treino: \(error)")
+        }
+    }
+
+    // MARK: Adaptação do plano
+
+    private func adaptPlan() {
+        do {
+            try PlanAdaptationService(context: context, plan: plan).run()
+        } catch {
+            assertionFailure("Falha ao adaptar o plano: \(error)")
+        }
+    }
+
+    private func updateAdjustment(_ change: (PlanAdaptationService) throws -> Void) {
+        do {
+            try withAnimation(.ritmoSpring) { try change(PlanAdaptationService(context: context, plan: plan)) }
+        } catch {
+            assertionFailure("Falha ao atualizar ajuste: \(error)")
         }
     }
 
@@ -223,7 +292,7 @@ private struct CalendarHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom) {
+            AdaptiveRow(alignment: .bottom, spacing: 8, titleMinimumScale: 0.6) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(month.formatted(.dateTime.year().locale(.ptBR)))
                         .font(.subheadline.weight(.semibold))
@@ -233,16 +302,18 @@ private struct CalendarHeader: View {
                         .foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: 8)
-
+            } trailing: {
                 HStack(spacing: 8) {
                     Button("Hoje", action: onToday)
                         .font(.subheadline.weight(.semibold))
+                        // Sem efeito lado a lado (os controles recebem a largura ideal);
+                        // só atua quando empilhado e ainda falta largura.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .disabled(isShowingToday)
                     Button("Anterior", systemImage: "chevron.left") { onMove(-1) }
                         .labelStyle(.iconOnly)
@@ -262,7 +333,7 @@ private struct CalendarHeader: View {
 
     private var progressText: String {
         if let week = schedule.weekNumber(containing: today) {
-            let total = schedule.entries(inWeek: week).count
+            let total = schedule.plan.weeks.first { $0.weekNumber == week }?.sessions.count ?? 0
             let done = schedule.completedCount(inWeek: week)
             return "Semana \(week) de \(schedule.plan.totalWeeks) · \(done) de \(total) concluídos"
         }
@@ -270,6 +341,113 @@ private struct CalendarHeader: View {
             return "O programa começa em \(schedule.startDate.formatted(.dateTime.day().month(.wide).year().locale(.ptBR)))"
         }
         return "Programa finalizado"
+    }
+}
+
+// MARK: - Linha adaptável
+
+/// Título à esquerda e controles à direita. Os controles nunca são
+/// comprimidos (o texto deles não quebra); quem cede espaço é o título,
+/// que reduz a fonte até `titleMinimumScale`. Se nem assim couber — telas
+/// estreitas, como 320pt com Zoom de Tela — ou em tamanhos de texto de
+/// acessibilidade, os controles passam para uma linha própria, abaixo do título.
+private struct AdaptiveRow<Leading: View, Trailing: View>: View {
+    /// Alinhamento vertical lado a lado; ignorado quando empilhado.
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 8
+    /// Deve ser igual ao `minimumScaleFactor` aplicado ao título.
+    var titleMinimumScale: CGFloat = 1
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        AdaptiveRowLayout(
+            alignment: alignment,
+            spacing: spacing,
+            titleMinimumScale: titleMinimumScale,
+            forcesStacked: dynamicTypeSize.isAccessibilitySize
+        ) {
+            leading
+            trailing
+        }
+    }
+}
+
+/// Layout de `AdaptiveRow`: espera exatamente dois filhos (título, controles).
+private struct AdaptiveRowLayout: Layout {
+    var alignment: VerticalAlignment
+    var spacing: CGFloat
+    var titleMinimumScale: CGFloat
+    var forcesStacked: Bool
+    var stackedSpacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let width = proposal.width
+        if isStacked(width: width, subviews: subviews) {
+            let (leading, trailing) = stackedSizes(width: width, subviews: subviews)
+            return CGSize(
+                width: width ?? max(leading.width, trailing.width),
+                height: leading.height + stackedSpacing + trailing.height
+            )
+        }
+        let (leading, trailing) = inlineSizes(width: width, subviews: subviews)
+        return CGSize(
+            width: width ?? leading.width + spacing + trailing.width,
+            height: max(leading.height, trailing.height)
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        if isStacked(width: bounds.width, subviews: subviews) {
+            let (leading, trailing) = stackedSizes(width: bounds.width, subviews: subviews)
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(leading))
+            subviews[1].place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY + leading.height + stackedSpacing),
+                proposal: ProposedViewSize(trailing)
+            )
+            return
+        }
+        let (leading, trailing) = inlineSizes(width: bounds.width, subviews: subviews)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + yOffset(leading.height, in: bounds.height)),
+            proposal: ProposedViewSize(leading)
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.maxX - trailing.width, y: bounds.minY + yOffset(trailing.height, in: bounds.height)),
+            proposal: ProposedViewSize(trailing)
+        )
+    }
+
+    /// Empilha se o título, mesmo reduzido ao mínimo, não cabe ao lado dos controles.
+    private func isStacked(width: CGFloat?, subviews: Subviews) -> Bool {
+        if forcesStacked { return true }
+        guard let width else { return false }
+        let leadingIdeal = subviews[0].sizeThatFits(.unspecified).width
+        let trailingIdeal = subviews[1].sizeThatFits(.unspecified).width
+        return leadingIdeal * titleMinimumScale + spacing + trailingIdeal > width
+    }
+
+    private func inlineSizes(width: CGFloat?, subviews: Subviews) -> (CGSize, CGSize) {
+        let trailing = subviews[1].sizeThatFits(.unspecified)
+        let available = width.map { max(0, $0 - spacing - trailing.width) }
+        let leading = subviews[0].sizeThatFits(ProposedViewSize(width: available, height: nil))
+        return (leading, trailing)
+    }
+
+    private func stackedSizes(width: CGFloat?, subviews: Subviews) -> (CGSize, CGSize) {
+        let proposal = ProposedViewSize(width: width, height: nil)
+        return (subviews[0].sizeThatFits(proposal), subviews[1].sizeThatFits(proposal))
+    }
+
+    private func yOffset(_ height: CGFloat, in total: CGFloat) -> CGFloat {
+        switch alignment {
+        case .top: 0
+        case .bottom: total - height
+        default: (total - height) / 2
+        }
     }
 }
 
@@ -287,6 +465,9 @@ private struct ModePicker: View {
                 } label: {
                     Text(option.rawValue)
                         .font(.subheadline.weight(.semibold))
+                        // Só atua quando empilhado e ainda falta largura.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(mode == option ? Palette.onSegmentThumb : Palette.secondaryInk)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 34)

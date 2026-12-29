@@ -6,6 +6,8 @@ enum SessionAction {
     case skip
     case remove
     case reschedule(Date)
+    /// Abre a folha para registrar ou editar o que aconteceu no treino.
+    case editReport
 }
 
 /// Bottom sheet com os treinos selecionados. Identifica as sessões pelo id,
@@ -17,9 +19,11 @@ struct SessionSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var records: [TrainingRecord]
+    @Query private var adjustments: [PlanAdjustment]
+    @State private var reportRequest: ReportRequest?
 
     var body: some View {
-        let schedule = ProgramSchedule(plan: plan, records: records)
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
         let entries = sessionIds.compactMap(schedule.entry(id:))
 
         NavigationStack {
@@ -45,6 +49,28 @@ struct SessionSheet: View {
                         .tint(Palette.accentText)
                 }
             }
+            .sheet(item: $reportRequest) { request in
+                RunReportSheet(request: request) { report in
+                    save(report, for: request, dismissAfterResult: entries.count == 1)
+                }
+                .presentationCornerRadius(32)
+            }
+        }
+    }
+
+    private func save(_ report: RunReport, for request: ReportRequest, dismissAfterResult: Bool) {
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
+        let recorder = TrainingRecorder(context: context, schedule: schedule)
+        do {
+            switch request.purpose {
+            case .complete: try recorder.complete(request.entry, report: report)
+            case .skip: try recorder.skip(request.entry, report: report)
+            case .edit: try recorder.updateReport(report, for: request.entry)
+            }
+            try PlanAdaptationService(context: context, plan: plan).run()
+            if dismissAfterResult, request.purpose != .edit { dismiss() }
+        } catch {
+            assertionFailure("Falha ao registrar treino: \(error)")
         }
     }
 
@@ -53,11 +79,11 @@ struct SessionSheet: View {
         do {
             switch action {
             case .complete:
-                try recorder.complete(entry)
-                if dismissAfterResult { dismiss() }
+                reportRequest = ReportRequest(entry: entry, purpose: .complete)
             case .skip:
-                try recorder.skip(entry)
-                if dismissAfterResult { dismiss() }
+                reportRequest = ReportRequest(entry: entry, purpose: .skip)
+            case .editReport:
+                reportRequest = ReportRequest(entry: entry, purpose: .edit)
             case .remove:
                 try recorder.removeRecord(for: entry)
             case .reschedule(let date):
@@ -85,7 +111,7 @@ struct SessionDetailView: View {
                 Text(entry.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.ptBR)).capitalizedFirst)
                     .font(.title2.bold())
                     .foregroundStyle(Palette.ink)
-                Text("Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber) de \(entry.week.sessions.count)")
+                Text("Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber) de \(entry.week.sessions.count)\(entry.isRepeat ? " • repetição" : "")")
                     .font(.headline)
                     .foregroundStyle(Palette.secondaryInk)
                 Text(entry.phase.name)
@@ -105,6 +131,10 @@ struct SessionDetailView: View {
                     .font(.subheadline)
                     .foregroundStyle(Palette.mutedInk)
                 }
+            }
+
+            if entry.status != .pending {
+                ReportCallout(entry: entry) { onAction(.editReport) }
             }
 
             SessionInstructionsView(session: entry.session, phase: entry.phase)
