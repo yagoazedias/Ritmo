@@ -46,15 +46,12 @@ struct RunReportSheet: View {
 
                     if request.asksEffort {
                         section("Esforço", footer: "Quão pesado foi, de 1 (muito leve) a 10 (máximo).") {
-                            EffortPicker(value: $report.effort)
+                            EffortSlider(value: $report.effort)
                         }
                     }
 
-                    section("Dor", footer: "Marque só se sentiu dor. Dor acima de 5 é sinal para pegar leve.") {
-                        VStack(spacing: 10) {
-                            PainRow(title: "Tornozelo", value: $report.anklePain)
-                            PainRow(title: "Joelho", value: $report.kneePain)
-                        }
+                    section("Dor", footer: "Toque onde doeu e ajuste a intensidade. Dor acima de 5 é sinal para pegar leve.") {
+                        PainSelector(ankle: $report.anklePain, knee: $report.kneePain)
                     }
 
                     section("Condições", footer: nil) {
@@ -138,98 +135,187 @@ struct RunReportSheet: View {
     }
 }
 
-/// Grade 1–10; tocar de novo no valor escolhido limpa a seleção.
-private struct EffortPicker: View {
+/// Escala 1–10 em slider. O mascote aparece no primeiro toque e reage a cada nível;
+/// "Limpar" volta para sem registro.
+private struct EffortSlider: View {
     @Binding var value: Int?
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Linhas de 5 números; nos tamanhos de acessibilidade, linhas de 4 para o "10" caber.
-    private var rows: [ClosedRange<Int>] {
-        dynamicTypeSize.isAccessibilitySize ? [1...4, 5...8, 9...10] : [1...5, 6...10]
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                ForEach(rows, id: \.lowerBound) { row in
-                    GridRow {
-                        ForEach(Array(row), id: \.self) { number in
-                            Button {
-                                value = value == number ? nil : number
-                            } label: {
-                                Text("\(number)")
-                                    .font(.headline)
-                                    .monospacedDigit()
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .foregroundStyle(value == number ? Palette.onSun : Palette.ink)
-                                    .background(
-                                        value == number ? AnyShapeStyle(Palette.sunGradient) : AnyShapeStyle(Palette.surface),
-                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(number), \(EffortScale.label(number))")
-                            .accessibilityAddTraits(value == number ? .isSelected : [])
-                        }
-                    }
-                }
-            }
-            Text(value.map { "\($0) · \(EffortScale.label($0))" } ?? "Sem registro")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(value == nil ? Palette.mutedInk : Palette.accentText)
-                .animation(.smooth, value: value)
-        }
-        .sensoryFeedback(.selection, trigger: value)
-    }
-}
-
-/// Liga/desliga a dor em um local; quando ligada, mostra a escala 0–10.
-private struct PainRow: View {
-    let title: String
-    @Binding var value: Int?
-
-    private var isOn: Binding<Bool> {
-        // Começa em 1 ("Leve"): um valor que, sozinho, não dispara nenhuma regra de adaptação.
-        Binding(get: { value != nil }, set: { value = $0 ? (value ?? 1) : nil })
-    }
+    private static let range = EffortScale.range
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle(isOn: isOn.animation(.smooth)) {
+            if let current = value {
+                HStack {
+                    Spacer()
+                    EffortMascot(effort: current)
+                    Spacer()
+                }
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .bottom).combined(with: .opacity))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Slider(
+                    value: Binding(
+                        get: { Double(value ?? 5) },
+                        set: { newValue in
+                            let number = Int(newValue.rounded())
+                            if value == nil {
+                                withAnimation(reduceMotion ? .smooth : .spring(duration: 0.45, bounce: 0.4)) { value = number }
+                            } else {
+                                value = number
+                            }
+                        }
+                    ),
+                    in: Double(Self.range.lowerBound)...Double(Self.range.upperBound),
+                    step: 1
+                ) {
+                    Text("Esforço")
+                } minimumValueLabel: {
+                    Text("1").font(.caption).foregroundStyle(Palette.mutedInk)
+                } maximumValueLabel: {
+                    Text("10").font(.caption).foregroundStyle(Palette.mutedInk)
+                } onEditingChanged: { editing in
+                    // Tocar no controle sem arrastar registra o 5 em que ele está.
+                    if editing, value == nil {
+                        withAnimation(reduceMotion ? .smooth : .spring(duration: 0.45, bounce: 0.4)) { value = 5 }
+                    }
+                }
+                .tint(value.map(color) ?? Palette.line)
+                .opacity(value == nil ? 0.6 : 1)
+                .accessibilityValue(value.map { "\($0) de 10, \(EffortScale.label($0))" } ?? "Sem registro")
+
+                HStack {
+                    Text(value.map { "\($0)/10 · \(EffortScale.label($0))" } ?? "Arraste para registrar")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(value.map(color) ?? Palette.mutedInk)
+                        .contentTransition(.numericText())
+                    Spacer()
+                    if value != nil {
+                        Button("Limpar") {
+                            withAnimation(.smooth) { value = nil }
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .tint(Palette.accentText)
+                        .accessibilityHint("Remove o registro de esforço")
+                    }
+                }
+            }
+            .padding(14)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .animation(.smooth, value: value)
+        .sensoryFeedback(trigger: value) { _, new in
+            guard let new else { return .selection }
+            return new >= 9 ? .impact(weight: .heavy) : .selection
+        }
+    }
+
+    private func color(_ value: Int) -> Color {
+        value <= 6 ? Palette.accentText : Palette.missedText
+    }
+}
+
+/// Dois botões ilustrados (tornozelo e joelho). Marcado, o local "se machuca" na ilustração
+/// e aparece a escala 0–10 logo abaixo.
+private struct PainSelector: View {
+    @Binding var ankle: Int?
+    @Binding var knee: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: 10) {
+            let buttons = Group {
+                PainButton(title: "Tornozelo", joint: .ankle, value: $ankle)
+                PainButton(title: "Joelho", joint: .knee, value: $knee)
+            }
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 10) { buttons }
+            } else {
+                HStack(spacing: 10) { buttons }
+            }
+            if ankle != nil {
+                PainSlider(title: "Tornozelo", value: $ankle)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if knee != nil {
+                PainSlider(title: "Joelho", value: $knee)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(.smooth, value: ankle == nil)
+        .animation(.smooth, value: knee == nil)
+    }
+}
+
+private struct PainButton: View {
+    let title: String
+    let joint: InjuryIllustration.Joint
+    @Binding var value: Int?
+
+    var body: some View {
+        Button {
+            // Começa em 1 ("Leve"): um valor que, sozinho, não dispara nenhuma regra de adaptação.
+            value = value == nil ? 1 : nil
+        } label: {
+            VStack(spacing: 6) {
+                InjuryIllustration(joint: joint, pain: value)
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.ink)
+                Text(value.map { "\($0)/10 · \(PainScale.label($0))" } ?? "Sem dor")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(value.map(PainColor.of) ?? Palette.mutedInk)
+                    .contentTransition(.numericText())
             }
-            .tint(Palette.sun)
-
-            if let current = value {
-                VStack(alignment: .leading, spacing: 4) {
-                    Slider(
-                        value: Binding(get: { Double(current) }, set: { value = Int($0.rounded()) }),
-                        in: Double(PainScale.range.lowerBound)...Double(PainScale.range.upperBound),
-                        step: 1
-                    ) {
-                        Text("Dor no \(title.lowercased())")
-                    } minimumValueLabel: {
-                        Text("0").font(.caption).foregroundStyle(Palette.mutedInk)
-                    } maximumValueLabel: {
-                        Text("10").font(.caption).foregroundStyle(Palette.mutedInk)
-                    }
-                    .tint(painColor(current))
-                    .accessibilityValue("\(current) de 10, \(PainScale.label(current))")
-
-                    Text("\(current)/10 · \(PainScale.label(current))")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(painColor(current))
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder((value ?? 0) > 0 ? Palette.missedText.opacity(0.6) : Color.clear, lineWidth: 2)
             }
         }
-        .padding(14)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dor no \(title.lowercased())")
+        .accessibilityValue(value.map { "\($0) de 10, \(PainScale.label($0))" } ?? "Sem dor")
+        .accessibilityAddTraits(.isToggle)
+        .sensoryFeedback(trigger: value == nil) { _, isNil in isNil ? .selection : .impact(weight: .medium) }
     }
+}
 
-    private func painColor(_ value: Int) -> Color {
+private struct PainSlider: View {
+    let title: String
+    @Binding var value: Int?
+
+    var body: some View {
+        if let current = value {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Dor no \(title.lowercased())")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+                Slider(
+                    value: Binding(get: { Double(current) }, set: { value = Int($0.rounded()) }),
+                    in: Double(PainScale.range.lowerBound)...Double(PainScale.range.upperBound),
+                    step: 1
+                ) {
+                    Text("Dor no \(title.lowercased())")
+                } minimumValueLabel: {
+                    Text("0").font(.caption).foregroundStyle(Palette.mutedInk)
+                } maximumValueLabel: {
+                    Text("10").font(.caption).foregroundStyle(Palette.mutedInk)
+                }
+                .tint(PainColor.of(current))
+                .accessibilityValue("\(current) de 10, \(PainScale.label(current))")
+            }
+            .padding(14)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+    }
+}
+
+private enum PainColor {
+    static func of(_ value: Int) -> Color {
         value <= 2 ? Palette.doneText : (value <= 5 ? Palette.accentText : Palette.missedText)
     }
 }
