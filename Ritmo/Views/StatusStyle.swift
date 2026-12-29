@@ -156,11 +156,11 @@ private struct StepRow: View {
 }
 
 extension IntervalStep.Activity {
-    /// Corrida na cor da marca; caminhada em um tom suave.
+    /// Corrida na cor da marca; caminhada em azul-céu.
     var barColor: Color {
         switch self {
-        case .run: Palette.sun
-        case .walk: Palette.dashedLine.opacity(0.6)
+        case .run: Palette.intervalRun
+        case .walk: Palette.sky
         }
     }
 }
@@ -215,7 +215,7 @@ private struct IntervalLegend: View {
     }
 }
 
-/// Selo arredondado com número, em amarelo.
+/// Selo arredondado com número, na cor da marca.
 struct NumberBadge: View {
     let number: Int
     var size: CGFloat = 34
