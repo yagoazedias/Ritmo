@@ -7,7 +7,7 @@ struct RitmoApp: App {
         WindowGroup {
             ContentView()
         }
-        .modelContainer(for: TrainingRecord.self)
+        .modelContainer(for: [TrainingRecord.self, PlanAdjustment.self])
     }
 }
 

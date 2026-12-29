@@ -19,10 +19,11 @@ struct SessionSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var records: [TrainingRecord]
+    @Query private var adjustments: [PlanAdjustment]
     @State private var reportRequest: ReportRequest?
 
     var body: some View {
-        let schedule = ProgramSchedule(plan: plan, records: records)
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
         let entries = sessionIds.compactMap(schedule.entry(id:))
 
         NavigationStack {
@@ -58,7 +59,7 @@ struct SessionSheet: View {
     }
 
     private func save(_ report: RunReport, for request: ReportRequest, dismissAfterResult: Bool) {
-        let schedule = ProgramSchedule(plan: plan, records: records)
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
         let recorder = TrainingRecorder(context: context, schedule: schedule)
         do {
             switch request.purpose {
@@ -66,6 +67,7 @@ struct SessionSheet: View {
             case .skip: try recorder.skip(request.entry, report: report)
             case .edit: try recorder.updateReport(report, for: request.entry)
             }
+            try PlanAdaptationService(context: context, plan: plan).run()
             if dismissAfterResult, request.purpose != .edit { dismiss() }
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")
@@ -109,7 +111,7 @@ struct SessionDetailView: View {
                 Text(entry.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.ptBR)).capitalizedFirst)
                     .font(.title2.bold())
                     .foregroundStyle(Palette.ink)
-                Text("Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber) de \(entry.week.sessions.count)")
+                Text("Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber) de \(entry.week.sessions.count)\(entry.isRepeat ? " • repetição" : "")")
                     .font(.headline)
                     .foregroundStyle(Palette.secondaryInk)
                 Text(entry.phase.name)

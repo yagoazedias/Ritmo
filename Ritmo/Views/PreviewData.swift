@@ -6,7 +6,7 @@ import SwiftData
 enum PreviewData {
     static func container(seeded: Bool = true) -> ModelContainer {
         let container = try! ModelContainer(
-            for: TrainingRecord.self,
+            for: TrainingRecord.self, PlanAdjustment.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         if seeded {

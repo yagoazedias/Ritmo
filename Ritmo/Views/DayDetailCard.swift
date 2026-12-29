@@ -55,6 +55,9 @@ struct SessionCard: View {
                         if let duration = entry.session.shortDurationText {
                             Chip(text: duration, foreground: Palette.secondaryInk, background: Palette.tint)
                         }
+                        if entry.isRepeat {
+                            Chip(text: "Repetição", foreground: Palette.secondaryInk, background: Palette.tint)
+                        }
                     }
                     Text("Treino \(entry.session.sessionNumber) de \(entry.week.sessions.count)")
                         .font(.title2.weight(.bold))
