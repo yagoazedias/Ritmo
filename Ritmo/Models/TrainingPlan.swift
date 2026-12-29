@@ -52,6 +52,69 @@ struct IntervalStep: Codable, Hashable, Sendable {
     let minutes: Int
     /// Limite superior quando a prescrição é uma faixa (ex.: 26 a 27 minutos).
     let maxMinutes: Int?
+    /// Intensidade da corrida. `nil` nas semanas de adaptação, em que o ritmo é livre.
+    var intensity: Intensity? = nil
+}
+
+/// Zonas de intensidade, ancoradas no objetivo: 5 km a 13 km/h (4:37/km, VDOT ≈ 42).
+/// Ritmos de Jack Daniels (Daniels' Running Formula) para esse VDOT, com o esforço
+/// percebido (RPE 1–10) que o corredor já registra. Nos dias de calor, vale o esforço.
+enum Intensity: String, Codable, Sendable, CaseIterable {
+    case jog
+    case easy
+    case steady
+    case threshold
+    case race
+    case interval
+
+    var label: String {
+        switch self {
+        case .jog: "Trote"
+        case .easy: "Leve"
+        case .steady: "Moderado"
+        case .threshold: "Limiar"
+        case .race: "Ritmo de prova"
+        case .interval: "Tiro"
+        }
+    }
+
+    /// Título de um trecho contínuo nesta intensidade.
+    var continuousTitle: String {
+        switch self {
+        case .jog: "Trote"
+        case .easy: "Corrida leve"
+        case .steady: "Corrida moderada"
+        case .threshold: "Corrida no limiar"
+        case .race: "Ritmo de prova"
+        case .interval: "Tiro"
+        }
+    }
+
+    /// Ritmo em segundos por km, do mais rápido ao mais lento.
+    var pace: ClosedRange<Int> {
+        switch self {
+        case .jog: 420...480
+        case .easy: 360...400
+        case .steady: 315...335
+        case .threshold: 290...300
+        case .race: 277...277
+        case .interval: 260...265
+        }
+    }
+
+    var effort: ClosedRange<Int> {
+        switch self {
+        case .jog: 2...3
+        case .easy: 3...4
+        case .steady: 5...6
+        case .threshold: 7...7
+        case .race: 8...8
+        case .interval: 9...9
+        }
+    }
+
+    /// Mais forte que o limiar: muda a cor na barra de intervalos.
+    var isHard: Bool { self == .race || self == .interval }
 }
 
 // MARK: - Carregamento

@@ -126,6 +126,7 @@ private struct StepRow: View {
                         Text(detail)
                             .font(.footnote)
                             .foregroundStyle(Palette.mutedInk)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 8)
@@ -137,6 +138,12 @@ private struct StepRow: View {
             if !step.segments.isEmpty {
                 IntervalBar(segments: step.segments)
                 IntervalLegend(items: step.legend)
+                ForEach(step.paces, id: \.self) { pace in
+                    Text(pace)
+                        .font(.footnote)
+                        .foregroundStyle(Palette.mutedInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(.vertical, 10)
@@ -149,7 +156,8 @@ private struct StepRow: View {
     /// Para intervalos, uma frase simples sem "·" e "×", que o VoiceOver leria literalmente.
     private var accessibilityText: String {
         if !step.segments.isEmpty, let detail = step.detail {
-            return "Intervalos: \(detail). Total de \(step.minutes)"
+            let paces = step.paces.isEmpty ? "" : ". " + step.paces.joined(separator: ". ")
+            return "Intervalos: \(detail)\(paces). Total de \(step.minutes)"
         }
         return [step.title, step.detail, step.minutes].compactMap { $0 }.joined(separator: ", ")
     }
@@ -162,6 +170,14 @@ extension IntervalStep.Activity {
         case .run: Palette.intervalRun
         case .walk: Palette.sky
         }
+    }
+
+    /// Com intensidade: trote e leve em azul-céu (recuperação dentro do bloco), moderado e limiar
+    /// na cor da marca, ritmo de prova e tiro em rosa (forte).
+    func barColor(_ intensity: Intensity?) -> Color {
+        guard self == .run, let intensity else { return barColor }
+        if intensity == .jog || intensity == .easy { return Palette.sky }
+        return intensity.isHard ? Palette.missedText : Palette.intervalRun
     }
 }
 
@@ -178,7 +194,7 @@ struct IntervalBar: View {
             HStack(spacing: spacing) {
                 ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
                     Capsule()
-                        .fill(segment.activity.barColor)
+                        .fill(segment.activity.barColor(segment.intensity))
                         .frame(width: max(available * CGFloat(segment.minutes) / max(total, 1), 2))
                 }
             }
@@ -204,7 +220,7 @@ private struct IntervalLegend: View {
         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
             HStack(spacing: 6) {
                 Circle()
-                    .fill(item.activity.barColor)
+                    .fill(item.activity.barColor(item.intensity))
                     .frame(width: dot, height: dot)
                 Text(item.text)
                     .font(.footnote)
