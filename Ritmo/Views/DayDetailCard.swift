@@ -80,6 +80,10 @@ struct SessionCard: View {
                     .padding(.top, -6)
             }
 
+            if entry.status != .pending {
+                ReportCallout(entry: entry) { onAction(.editReport) }
+            }
+
             SessionInstructionsView(session: entry.session, phase: entry.phase)
 
             actions

@@ -28,6 +28,8 @@ struct ScheduledSession: Identifiable, Hashable {
     let date: Date
     let plannedDate: Date
     let status: TrainingStatus
+    /// Eventos registrados ao concluir ou ao marcar como não feito.
+    var report: RunReport = .empty
 
     var id: String { session.id }
     var isRescheduled: Bool { date != plannedDate }
@@ -68,7 +70,8 @@ struct ProgramSchedule {
                         phase: phase,
                         date: record.map { calendar.startOfDay(for: $0.scheduledDate) } ?? planned,
                         plannedDate: planned,
-                        status: record?.status ?? .pending
+                        status: record?.status ?? .pending,
+                        report: record?.report ?? .empty
                     ))
                 }
             }

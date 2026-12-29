@@ -11,12 +11,25 @@ struct TrainingRecorder {
     let context: ModelContext
     let schedule: ProgramSchedule
 
-    func complete(_ entry: ScheduledSession, now: Date = .now) throws {
-        try setResult(.completed, for: entry, now: now)
+    func complete(_ entry: ScheduledSession, report: RunReport = .empty, now: Date = .now) throws {
+        try setResult(.completed, for: entry, report: report, now: now)
     }
 
-    func skip(_ entry: ScheduledSession, now: Date = .now) throws {
-        try setResult(.skipped, for: entry, now: now)
+    /// Treino não realizado. O esforço é descartado: só dores e condições fazem sentido aqui.
+    func skip(_ entry: ScheduledSession, report: RunReport = .empty, now: Date = .now) throws {
+        var report = report
+        report.effort = nil
+        try setResult(.skipped, for: entry, report: report, now: now)
+    }
+
+    /// Edita o registro de um treino que já tem resultado.
+    func updateReport(_ report: RunReport, for entry: ScheduledSession, now: Date = .now) throws {
+        guard let record = existingRecord(for: entry.id), record.status != .pending else { return }
+        var report = report
+        if record.status == .skipped { report.effort = nil }
+        record.report = report
+        record.updatedAt = now
+        try context.save()
     }
 
     /// Remove o resultado registrado. Se o treino não tiver resultado (ou estiver na data original),
@@ -29,6 +42,7 @@ struct TrainingRecorder {
         } else {
             record.status = .pending
             record.completedDate = nil
+            record.report = .empty
             record.updatedAt = now
         }
         try context.save()
@@ -43,16 +57,18 @@ struct TrainingRecorder {
             // Um treino futuro não pode ter resultado.
             record.status = .pending
             record.completedDate = nil
+            record.report = .empty
         }
         record.updatedAt = now
         try context.save()
     }
 
-    private func setResult(_ status: TrainingStatus, for entry: ScheduledSession, now: Date) throws {
+    private func setResult(_ status: TrainingStatus, for entry: ScheduledSession, report: RunReport, now: Date) throws {
         guard schedule.canRecordResult(for: entry, today: now) else { throw RecordError.futureSession }
         let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)
         record.status = status
         record.completedDate = status == .completed ? now : nil
+        record.report = report
         record.updatedAt = now
         try context.save()
     }
