@@ -52,6 +52,7 @@ struct SessionSheet: View {
                 RunReportSheet(request: request) { report in
                     save(report, for: request, dismissAfterResult: entries.count == 1)
                 }
+                .presentationCornerRadius(32)
             }
         }
     }

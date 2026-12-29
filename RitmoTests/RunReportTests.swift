@@ -51,6 +51,18 @@ struct RunReportTests {
         #expect(try schedule(context).entry(id: "w04-s1")?.report == .empty)
     }
 
+    @Test func movingAReportedResultToTheFutureClearsTheReport() throws {
+        let context = try makeContext()
+        let entry = try schedule(context).entry(id: "w04-s1")!
+        try TrainingRecorder(context: context, schedule: try schedule(context)).complete(entry, report: sample, now: today)
+        let done = try schedule(context).entry(id: "w04-s1")!
+        try TrainingRecorder(context: context, schedule: try schedule(context)).reschedule(done, to: day(2026, 12, 30), now: today)
+
+        let moved = try #require(try schedule(context).entry(id: "w04-s1"))
+        #expect(moved.status == .pending)
+        #expect(moved.report == .empty)
+    }
+
     @Test func summaryListsEffortPainsAndConditionsInOrder() {
         #expect(sample.summary.map(\.text) == ["Esforço 7", "Joelho 4/10", "Chuva"])
         #expect(sample.spokenSummary == "Esforço 7, Joelho 4 de 10, Chuva")

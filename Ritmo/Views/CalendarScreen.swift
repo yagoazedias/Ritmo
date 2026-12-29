@@ -198,7 +198,11 @@ struct CalendarScreen: View {
             switch request.purpose {
             case .complete:
                 try recorder.complete(request.entry, report: report)
-                celebrate()
+                // Espera a folha sair da frente para a comemoração aparecer inteira.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    celebrate()
+                }
             case .skip:
                 try recorder.skip(request.entry, report: report)
             case .edit:

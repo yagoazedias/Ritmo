@@ -25,12 +25,15 @@ struct RunReportSheet: View {
     let onSave: (RunReport) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var report: RunReport
 
     init(request: ReportRequest, onSave: @escaping (RunReport) -> Void) {
         self.request = request
         self.onSave = onSave
-        _report = State(initialValue: request.purpose == .edit ? request.entry.report : .empty)
+        // Sempre parte do registro salvo: trocar "não fiz" por "concluído" (ou o contrário)
+        // não pode apagar a dor ou as condições já registradas.
+        _report = State(initialValue: request.entry.report)
     }
 
     var body: some View {
@@ -55,9 +58,14 @@ struct RunReportSheet: View {
                     }
 
                     section("Condições", footer: nil) {
-                        HStack(spacing: 10) {
+                        let conditions = Group {
                             ConditionToggle(title: "Chuva", systemImage: "cloud.rain.fill", isOn: $report.rain)
                             ConditionToggle(title: "Calor excessivo", systemImage: "thermometer.sun.fill", isOn: $report.heat)
+                        }
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(spacing: 10) { conditions }
+                        } else {
+                            HStack(spacing: 10) { conditions }
                         }
                     }
                 }
@@ -65,6 +73,8 @@ struct RunReportSheet: View {
             }
             .scrollIndicators(.hidden)
             .background(RitmoBackground())
+            // Arrastar para baixo descartaria o registro (e não concluiria o treino) sem aviso.
+            .interactiveDismissDisabled()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
@@ -99,7 +109,7 @@ struct RunReportSheet: View {
         let base = "Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber)"
         switch request.purpose {
         case .complete: return "\(base). Tudo é opcional: registre o que for útil."
-        case .skip: return "\(base). Se foi por dor ou pelo tempo, marque aqui. É opcional."
+        case .skip: return "\(base). Se foi por dor ou pelo clima, marque aqui. É opcional."
         case .edit: return base
         }
     }
@@ -131,11 +141,17 @@ struct RunReportSheet: View {
 /// Grade 1–10; tocar de novo no valor escolhido limpa a seleção.
 private struct EffortPicker: View {
     @Binding var value: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Linhas de 5 números; nos tamanhos de acessibilidade, linhas de 4 para o "10" caber.
+    private var rows: [ClosedRange<Int>] {
+        dynamicTypeSize.isAccessibilitySize ? [1...4, 5...8, 9...10] : [1...5, 6...10]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                ForEach([1...5, 6...10], id: \.lowerBound) { row in
+                ForEach(rows, id: \.lowerBound) { row in
                     GridRow {
                         ForEach(Array(row), id: \.self) { number in
                             Button {
@@ -173,7 +189,8 @@ private struct PainRow: View {
     @Binding var value: Int?
 
     private var isOn: Binding<Bool> {
-        Binding(get: { value != nil }, set: { value = $0 ? (value ?? 3) : nil })
+        // Começa em 1 ("Leve"): um valor que, sozinho, não dispara nenhuma regra de adaptação.
+        Binding(get: { value != nil }, set: { value = $0 ? (value ?? 1) : nil })
     }
 
     var body: some View {
@@ -238,7 +255,8 @@ private struct ConditionToggle: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(isOn ? "Ativado" : "Desativado")
         .sensoryFeedback(.selection, trigger: isOn)
     }
 }
