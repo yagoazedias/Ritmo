@@ -83,12 +83,22 @@ As semanas 9 a 24 ainda não têm prescrição no JSON, então nelas o algoritmo
 - **Na tela Evolução,** as semanas repetidas aparecem marcadas como "repetida", e a data prevista de término é atualizada.
 - **Plano pausado por dor:** um card fixo com a recomendação de procurar um profissional e o botão "Estou sem dor, retomar".
 
-## 6. Decisões para o product owner
+## 6. Decisões tomadas
 
-1. **Aplicar sozinho ou pedir confirmação?** Minha recomendação: aplicar sozinho com "Desfazer". Dor é justamente quando a pessoa tende a ignorar o aviso.
-2. **Dor no joelho a partir de 3 já adia?** É mais rígido que a regra geral (6 ou mais), porque você pediu que o joelho adie os treinos. Ou o joelho segue a mesma régua do tornozelo?
-3. **Esticar a data final?** Repetir semanas empurra o fim do plano além das 24 semanas. A alternativa seria comprimir depois, mas isso contraria a trava de pico.
-4. **Pausa por dor forte:** basta o usuário confirmar "estou sem dor", ou o app deve exigir um número mínimo de dias?
+Decididas com o product owner em 28/12/2026 e implementadas no PR #9.
+
+1. **Aplicar sozinho, com "Desfazer".** O ajuste entra na hora e um aviso no calendário explica o motivo. Um ajuste desfeito fica guardado, para a mesma situação não gerar outro.
+2. **Joelho a partir de 3 adia.** O joelho usa uma régua mais rígida que o tornozelo (6 ou mais), porque a dor patelofemoral responde mal a manter a carga.
+3. **O plano pode passar de 24 semanas.** Repetições empurram a data final. Não há compressão depois, porque ela contrariaria a trava de pico.
+4. **A pausa por dor forte exige as duas coisas:** a confirmação "estou sem dor" e no mínimo 3 dias parado, contados a partir do treino com dor. Enquanto o plano está pausado, nenhuma outra regra dispara.
+
+Detalhes de comportamento definidos na implementação:
+
+- **"Não fiz" conta como treino usado.** A sessão não volta sozinha, mas a regra de faltas mede os dias desde o último treino *concluído* e repete o que ficou para trás.
+- **Retomar após faltas refaz tudo até onde o programa tinha chegado**, incluindo os treinos perdidos, para nenhuma etapa da progressão ser pulada.
+- **Faltas que pioram substituem o ajuste anterior.** Se 6 dias viram 10 sem treinar, o ajuste "repete a semana" é desfeito e entra o "volta uma semana".
+- **A trava de pico vale em toda retomada por faltas.** Se a primeira sessão da semana escolhida tem mais de 10% de corrida a mais que a maior sessão concluída nos últimos 30 dias, a retomada recua mais uma semana, até a Semana 1.
+- **Descanso imposto por dor não conta como falta.**
 
 ## Fontes
 
