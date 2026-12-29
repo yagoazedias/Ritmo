@@ -38,12 +38,14 @@ struct CalendarScreen: View {
                 )
 
                 VStack(spacing: 12) {
-                    HStack {
+                    AdaptiveRow(spacing: 8, titleMinimumScale: 0.7) {
                         Text(mode == .week ? weekTitle(schedule) : "Mês")
                             .font(.title3.weight(.bold))
                             .foregroundStyle(Palette.ink)
                             .contentTransition(.numericText())
-                        Spacer()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    } trailing: {
                         ModePicker(mode: $mode)
                     }
                     .padding(.leading, 6)
@@ -223,7 +225,7 @@ private struct CalendarHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .bottom) {
+            AdaptiveRow(alignment: .bottom, spacing: 8, titleMinimumScale: 0.6) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(month.formatted(.dateTime.year().locale(.ptBR)))
                         .font(.subheadline.weight(.semibold))
@@ -233,16 +235,18 @@ private struct CalendarHeader: View {
                         .foregroundStyle(Palette.ink)
                         .contentTransition(.numericText())
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-
-                Spacer(minLength: 8)
-
+            } trailing: {
                 HStack(spacing: 8) {
                     Button("Hoje", action: onToday)
                         .font(.subheadline.weight(.semibold))
+                        // Sem efeito lado a lado (os controles recebem a largura ideal);
+                        // só atua quando empilhado e ainda falta largura.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .disabled(isShowingToday)
                     Button("Anterior", systemImage: "chevron.left") { onMove(-1) }
                         .labelStyle(.iconOnly)
@@ -273,6 +277,113 @@ private struct CalendarHeader: View {
     }
 }
 
+// MARK: - Linha adaptável
+
+/// Título à esquerda e controles à direita. Os controles nunca são
+/// comprimidos (o texto deles não quebra); quem cede espaço é o título,
+/// que reduz a fonte até `titleMinimumScale`. Se nem assim couber — telas
+/// estreitas, como 320pt com Zoom de Tela — ou em tamanhos de texto de
+/// acessibilidade, os controles passam para uma linha própria, abaixo do título.
+private struct AdaptiveRow<Leading: View, Trailing: View>: View {
+    /// Alinhamento vertical lado a lado; ignorado quando empilhado.
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 8
+    /// Deve ser igual ao `minimumScaleFactor` aplicado ao título.
+    var titleMinimumScale: CGFloat = 1
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        AdaptiveRowLayout(
+            alignment: alignment,
+            spacing: spacing,
+            titleMinimumScale: titleMinimumScale,
+            forcesStacked: dynamicTypeSize.isAccessibilitySize
+        ) {
+            leading
+            trailing
+        }
+    }
+}
+
+/// Layout de `AdaptiveRow`: espera exatamente dois filhos (título, controles).
+private struct AdaptiveRowLayout: Layout {
+    var alignment: VerticalAlignment
+    var spacing: CGFloat
+    var titleMinimumScale: CGFloat
+    var forcesStacked: Bool
+    var stackedSpacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let width = proposal.width
+        if isStacked(width: width, subviews: subviews) {
+            let (leading, trailing) = stackedSizes(width: width, subviews: subviews)
+            return CGSize(
+                width: width ?? max(leading.width, trailing.width),
+                height: leading.height + stackedSpacing + trailing.height
+            )
+        }
+        let (leading, trailing) = inlineSizes(width: width, subviews: subviews)
+        return CGSize(
+            width: width ?? leading.width + spacing + trailing.width,
+            height: max(leading.height, trailing.height)
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        if isStacked(width: bounds.width, subviews: subviews) {
+            let (leading, trailing) = stackedSizes(width: bounds.width, subviews: subviews)
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(leading))
+            subviews[1].place(
+                at: CGPoint(x: bounds.minX, y: bounds.minY + leading.height + stackedSpacing),
+                proposal: ProposedViewSize(trailing)
+            )
+            return
+        }
+        let (leading, trailing) = inlineSizes(width: bounds.width, subviews: subviews)
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + yOffset(leading.height, in: bounds.height)),
+            proposal: ProposedViewSize(leading)
+        )
+        subviews[1].place(
+            at: CGPoint(x: bounds.maxX - trailing.width, y: bounds.minY + yOffset(trailing.height, in: bounds.height)),
+            proposal: ProposedViewSize(trailing)
+        )
+    }
+
+    /// Empilha se o título, mesmo reduzido ao mínimo, não cabe ao lado dos controles.
+    private func isStacked(width: CGFloat?, subviews: Subviews) -> Bool {
+        if forcesStacked { return true }
+        guard let width else { return false }
+        let leadingIdeal = subviews[0].sizeThatFits(.unspecified).width
+        let trailingIdeal = subviews[1].sizeThatFits(.unspecified).width
+        return leadingIdeal * titleMinimumScale + spacing + trailingIdeal > width
+    }
+
+    private func inlineSizes(width: CGFloat?, subviews: Subviews) -> (CGSize, CGSize) {
+        let trailing = subviews[1].sizeThatFits(.unspecified)
+        let available = width.map { max(0, $0 - spacing - trailing.width) }
+        let leading = subviews[0].sizeThatFits(ProposedViewSize(width: available, height: nil))
+        return (leading, trailing)
+    }
+
+    private func stackedSizes(width: CGFloat?, subviews: Subviews) -> (CGSize, CGSize) {
+        let proposal = ProposedViewSize(width: width, height: nil)
+        return (subviews[0].sizeThatFits(proposal), subviews[1].sizeThatFits(proposal))
+    }
+
+    private func yOffset(_ height: CGFloat, in total: CGFloat) -> CGFloat {
+        switch alignment {
+        case .top: 0
+        case .bottom: total - height
+        default: (total - height) / 2
+        }
+    }
+}
+
 // MARK: - Seletor Semana | Mês
 
 private struct ModePicker: View {
@@ -287,6 +398,9 @@ private struct ModePicker: View {
                 } label: {
                     Text(option.rawValue)
                         .font(.subheadline.weight(.semibold))
+                        // Só atua quando empilhado e ainda falta largura.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(mode == option ? Palette.onSegmentThumb : Palette.secondaryInk)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 34)
