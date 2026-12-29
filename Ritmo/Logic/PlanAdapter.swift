@@ -102,7 +102,7 @@ struct PlanAdapter {
             for: latest,
             rule: .painRollback,
             trigger: "pain:\(latest.id):rollback",
-            reason: "\(painText): sem correr até \(resumeText) e retomada pela Semana \(fromWeek).",
+            reason: "\(painText): pausa de \(Self.painRestDays) dias, de volta na \(resumeText) pela Semana \(fromWeek).",
             repeating: repeats,
             resume: resume
         )
@@ -125,17 +125,13 @@ struct PlanAdapter {
         guard let firstWeek = schedule.plan.weeks.first else { return nil }
         let lastCompleted = schedule.sequence.last { $0.status == .completed }
         let referenceDate = lastCompleted?.date ?? calendar.date(byAdding: .day, value: -1, to: schedule.startDate)!
-        // Descanso imposto por dor não conta como falta. A espera pela confirmação da pausa, sim:
-        // depois de muito tempo parado, a retomada precisa recuar como em qualquer outra falta.
-        let painRestEnd = schedule.adjustments.filter(\.isActive).compactMap { adjustment -> Date? in
-            switch adjustment.rule {
-            case .painRollback: adjustment.resumeDate
-            case .painPause: schedule.entry(id: adjustment.insertAfterKey).map {
-                calendar.date(byAdding: .day, value: ProgramSchedule.minimumPainPauseDays, to: $0.date)!
-            }
-            default: nil
-            }
-        }.max()
+        // Descanso imposto por dor não conta como falta. Vem do registro de dor (um fato), não do
+        // ajuste, para continuar valendo se o ajuste for substituído. A espera pela confirmação
+        // da pausa conta: depois de muito tempo parado, a retomada recua como em qualquer falta.
+        let lastSeverePain = schedule.sequence.last { $0.status != .pending && Self.isSevere($0.report) }
+        let painRestEnd = lastSeverePain.map {
+            Self.painResumeDate(after: $0.date, today: .distantPast, calendar: calendar)
+        }
         let since = max(referenceDate, painRestEnd.map { calendar.date(byAdding: .day, value: -1, to: $0)! } ?? .distantPast)
         let daysOff = (calendar.dateComponents([.day], from: since, to: todayStart).day ?? 0) - 1
         guard daysOff > Self.toleratedDaysOff, var anchor = lastConsumed else { return nil }
@@ -161,6 +157,12 @@ struct PlanAdapter {
         default: ("29+", max(2, halfPhaseStepBack(from: week)))
         }
         var fromWeek = max(1, week.weekNumber - weeksBack)
+        // Nunca mais fraco que um ajuste por dor que esteja sendo substituído.
+        let supersededPainWeeks = schedule.adjustments
+            .filter { supersedes.contains($0.key) && ($0.rule == .painRollback || $0.rule == .painPause) }
+            .flatMap(\.repeatSessionIds)
+            .compactMap { id in schedule.plan.weeks.first { $0.sessions.contains { $0.id == id } }?.weekNumber }
+        fromWeek = min(fromWeek, supersededPainWeeks.min() ?? fromWeek)
         while fromWeek > 1, violatesSpikeGuard(firstSessionOf: fromWeek) { fromWeek -= 1 }
 
         let trigger = "missed:\(lastCompleted?.id ?? "start"):\(bucket)"

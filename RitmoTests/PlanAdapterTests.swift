@@ -304,4 +304,20 @@ struct PlanAdapterTests {
         #expect(current.completedCount(inWeek: 2) == 3)
         #expect(current.status(ofWeek: 2, today: day(2026, 12, 14)) == .completed)
     }
+
+    @Test func missedDaysAfterPainNeverWeakenTheRollback() throws {
+        try completeWeeks(1...2)
+        try record("w03-s1", on: day(2026, 12, 14))
+        try record("w03-s2", on: day(2026, 12, 16))
+        try record("w03-s3", on: day(2026, 12, 18), report: RunReport(anklePain: 7))
+        try adapt(on: day(2026, 12, 18))
+
+        // Descanso até segunda (21); sem treinar até sábado (26): 5 dias de falta, mas a retomada
+        // continua pela Semana 2 da dor, e o descanso não vira falta no dia seguinte.
+        let missed = try #require(try adapt(on: day(2026, 12, 26)).first)
+        #expect(missed.rule == .missedSessions)
+        #expect(missed.reason.contains("5 dias"))
+        #expect(missed.repeatSessionIds.first == "w02-s1")
+        #expect(try adapt(on: day(2026, 12, 27)).isEmpty)
+    }
 }
