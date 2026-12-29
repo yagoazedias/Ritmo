@@ -4,6 +4,8 @@ import SwiftUI
 /// Para a pausa por dor, mostra a recomendação e o botão de retomada no lugar do "Desfazer".
 struct AdjustmentBanner: View {
     let adjustment: PlanAdjustment
+    /// Falso quando desfazer apagaria treinos já registrados nas repetições.
+    let canUndo: Bool
     let onAcknowledge: () -> Void
     let onUndo: () -> Void
     let onConfirmPainFree: () -> Void
@@ -39,9 +41,11 @@ struct AdjustmentBanner: View {
                 HStack(spacing: 10) {
                     Button("Entendi", action: onAcknowledge)
                         .buttonStyle(SunButtonStyle())
-                    Button("Desfazer", action: onUndo)
-                        .buttonStyle(SoftButtonStyle())
-                        .accessibilityHint("Volta o plano para como estava antes deste ajuste")
+                    if canUndo {
+                        Button("Desfazer", action: onUndo)
+                            .buttonStyle(SoftButtonStyle())
+                            .accessibilityHint("Volta o plano para como estava antes deste ajuste")
+                    }
                 }
             }
         }
@@ -51,10 +55,7 @@ struct AdjustmentBanner: View {
     }
 
     private var title: String {
-        switch spec.rule {
-        case .painPause: spec.isAwaitingConfirmation ? "Plano pausado" : "Plano retomado"
-        default: "Plano ajustado"
-        }
+        spec.isAwaitingConfirmation ? "Plano pausado" : "Plano ajustado"
     }
 
     private var symbol: String {

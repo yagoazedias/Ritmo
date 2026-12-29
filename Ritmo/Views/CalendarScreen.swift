@@ -79,6 +79,7 @@ struct CalendarScreen: View {
                 if let adjustment = adjustments.bannerAdjustment {
                     AdjustmentBanner(
                         adjustment: adjustment,
+                        canUndo: schedule.canUndo(adjustment.spec),
                         onAcknowledge: { updateAdjustment { try $0.acknowledge(adjustment) } },
                         onUndo: { updateAdjustment { try $0.undo(adjustment) } },
                         onConfirmPainFree: { updateAdjustment { try $0.confirmPainFree(adjustment) } }
@@ -332,7 +333,7 @@ private struct CalendarHeader: View {
 
     private var progressText: String {
         if let week = schedule.weekNumber(containing: today) {
-            let total = schedule.entries(inWeek: week).count
+            let total = schedule.plan.weeks.first { $0.weekNumber == week }?.sessions.count ?? 0
             let done = schedule.completedCount(inWeek: week)
             return "Semana \(week) de \(schedule.plan.totalWeeks) · \(done) de \(total) concluídos"
         }

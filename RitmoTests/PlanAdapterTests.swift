@@ -83,10 +83,11 @@ struct PlanAdapterTests {
         #expect(adjustment.repeatSessionIds == ["w02-s1", "w02-s2", "w02-s3", "w03-s1", "w03-s2"])
         #expect(adjustment.reason.contains("Semana 2"))
 
-        // 48 h sem correr: depois da quarta (16), o próximo treino é na sexta (18).
+        // Dois dias inteiros sem correr (17 e 18): sem treino no fim de semana, volta na segunda (21).
         let first = try next(after: "w03-s2")
         #expect(first.session.id == "w02-s1")
-        #expect(dayOf(first) == DateComponents(month: 12, day: 18))
+        #expect(dayOf(first) == DateComponents(month: 12, day: 21))
+        #expect(!first.isRescheduled)
     }
 
     @Test func severeAnklePainRollsBack() throws {
@@ -153,7 +154,9 @@ struct PlanAdapterTests {
 
     @Test func shortBreaksChangeNothing() throws {
         try completeWeeks(1...3)
+        // Último treino na sexta (18); quarta (23) são 4 dias inteiros sem treinar.
         #expect(try adapt(on: day(2026, 12, 22)).isEmpty)
+        #expect(try adapt(on: day(2026, 12, 23)).isEmpty)
     }
 
     @Test func eightToFourteenDaysOffGoBackOneWeek() throws {
@@ -166,8 +169,16 @@ struct PlanAdapterTests {
     @Test func aLongerBreakReplacesTheShorterAdjustment() throws {
         try completeWeeks(1...3)
         let first = try #require(try adapt(on: day(2026, 12, 24)).first)
+        #expect(first.reason.contains("repetindo a Semana 3"))
         let second = try #require(try adapt(on: day(2027, 1, 1)).first)
-        #expect(second.reason.contains("Semana 1") || second.reason.contains("Semana 2"))
+        #expect(second.reason.contains("retomando pela Semana 2"))
+
+        // O cronograma tem as repetições do ajuste novo, a partir de hoje, e nenhuma do antigo.
+        let resumed = try next(after: "w04-s2")
+        #expect(resumed.session.id == "w02-s1")
+        #expect(resumed.adjustmentKey == second.key)
+        #expect(dayOf(resumed) == DateComponents(month: 1, day: 1))
+        #expect(!(try schedule(context).sequence.contains { $0.adjustmentKey == first.key }))
 
         let stored = try context.fetch(FetchDescriptor<PlanAdjustment>())
         #expect(stored.first { $0.key == first.key }?.isUndone == true)
@@ -190,7 +201,7 @@ struct PlanAdapterTests {
 
         let adjustment = try #require(try adapt(on: day(2026, 12, 9)).first)
         #expect(adjustment.rule == .highEffort)
-        #expect(adjustment.repeatSessionIds == ["w02-s1", "w02-s2", "w02-s3"])
+        #expect(adjustment.repeatSessionIds == ["w02-s1", "w02-s2"])
     }
 
     @Test func highEffortInExcessiveHeatDoesNotCount() throws {
@@ -235,5 +246,62 @@ struct PlanAdapterTests {
         // Na semana de 21/12 o corredor está refazendo a Semana 2, não a Semana 4.
         #expect(current.weekNumber(containing: day(2026, 12, 21)) == 2)
         #expect(current.entries(inWeek: 2).count == 6)
+    }
+
+    // MARK: Regressões da revisão
+
+    @Test func painAndHighEffortOnTheSameRunApplyOnlyTheSaferRule() throws {
+        try completeWeeks(1...2)
+        try record("w03-s1", on: day(2026, 12, 14), report: RunReport(effort: 8))
+        try record("w03-s2", on: day(2026, 12, 16), report: RunReport(effort: 9, anklePain: 7))
+
+        #expect(try adapt(on: day(2026, 12, 16)).map(\.rule) == [.painRollback])
+        #expect(try adapt(on: day(2026, 12, 16)).isEmpty)
+    }
+
+    @Test func undoIsRefusedOnceARepeatHasAResult() throws {
+        try completeWeeks(1...1)
+        try record("w02-s1", on: day(2026, 12, 7), report: RunReport(anklePain: 4))
+        try adapt(on: day(2026, 12, 7))
+        let repeatEntry = try next(after: "w02-s1")
+        try record(repeatEntry.id, on: repeatEntry.date)
+
+        let stored = try #require(try context.fetch(FetchDescriptor<PlanAdjustment>()).first)
+        #expect(!(try schedule(context).canUndo(stored.spec)))
+        try PlanAdaptationService(context: context, plan: .bundled).undo(stored)
+        #expect(!stored.isUndone)
+        #expect(try schedule(context).entry(id: repeatEntry.id)?.status == .completed)
+    }
+
+    @Test func painLoggedLateNeverSchedulesInThePast() throws {
+        try completeWeeks(1...1)
+        try record("w02-s1", on: day(2026, 12, 7), report: RunReport(anklePain: 4))
+        try adapt(on: day(2026, 12, 11))
+        #expect(try next(after: "w02-s1").date >= day(2026, 12, 11))
+    }
+
+    @Test func undoingARollbackDoesNotEraseThePainHistory() throws {
+        try completeWeeks(1...2)
+        try record("w03-s1", on: day(2026, 12, 14), report: RunReport(anklePain: 7))
+        try adapt(on: day(2026, 12, 14))
+        let rollback = try #require(try context.fetch(FetchDescriptor<PlanAdjustment>()).first)
+        try PlanAdaptationService(context: context, plan: .bundled).undo(rollback)
+
+        try record("w03-s2", on: day(2026, 12, 16), report: RunReport(anklePain: 6))
+        #expect(try adapt(on: day(2026, 12, 16)).first?.rule == .painPause)
+    }
+
+    @Test func repeatedWeekCountsEachSessionOnce() throws {
+        try completeWeeks(1...1)
+        try record("w02-s1", on: day(2026, 12, 7), report: RunReport(anklePain: 4))
+        try adapt(on: day(2026, 12, 7))
+        for _ in 0..<3 {
+            let current = try schedule(context)
+            let pending = try #require(current.sequence.first { $0.status == .pending })
+            try record(pending.id, on: pending.date)
+        }
+        let current = try schedule(context)
+        #expect(current.completedCount(inWeek: 2) == 3)
+        #expect(current.status(ofWeek: 2, today: day(2026, 12, 14)) == .completed)
     }
 }

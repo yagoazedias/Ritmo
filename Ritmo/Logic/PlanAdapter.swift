@@ -4,17 +4,18 @@ import Foundation
 ///
 /// É uma função pura: recebe o cronograma (com os ajustes atuais) e a data de hoje e devolve no
 /// máximo um ajuste novo, o mais conservador entre os que se aplicam. Cada situação tem um
-/// `triggerKey`, então rodar de novo nunca repete um ajuste, nem um que o usuário desfez.
+/// `triggerKey` (`"<tipo>:<ocorrência>[:detalhe]"`), então rodar de novo nunca repete um ajuste,
+/// nem um que o usuário desfez.
 struct PlanAdapter {
     struct Decision: Equatable {
         var adjustment: AdjustmentSpec
-        /// Ajustes anteriores que este substitui (por exemplo, a dor do mesmo treino piorou).
+        /// Ajustes anteriores que este substitui (marcados como desfeitos ao gravar).
         var supersedes: [String] = []
     }
 
     let schedule: ProgramSchedule
     let today: Date
-    var makeKey: () -> String = { String(UUID().uuidString.prefix(6)).lowercased() }
+    var makeKey: () -> String = { String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12)).lowercased() }
 
     private var calendar: Calendar { schedule.calendar }
     private var todayStart: Date { calendar.startOfDay(for: today) }
@@ -24,8 +25,11 @@ struct PlanAdapter {
     static let severePain = 6
     static let kneePainToPostpone = 3
     static let highEffort = 8
+    /// Dias inteiros sem correr depois de uma dor forte (o treino volta no dia seguinte a eles).
     static let painRestDays = 2
     static let pauseWindowDays = 14
+    /// Até este número de dias inteiros sem treinar, o plano segue normalmente.
+    static let toleratedDaysOff = 4
     static let spikeGuardWindowDays = 30
     static let spikeGuardRatio = 1.10
 
@@ -33,10 +37,10 @@ struct PlanAdapter {
         // Pausa aguardando confirmação: nada mais muda até o usuário dizer que está sem dor.
         if schedule.adjustments.contains(where: \.isAwaitingConfirmation) { return nil }
         let candidates = [painDecision(), missedDecision(), effortDecision()].compactMap { $0 }
-        return candidates.max { severity($0.adjustment.rule) < severity($1.adjustment.rule) }
+        return candidates.max { Self.severity($0.adjustment.rule) < Self.severity($1.adjustment.rule) }
     }
 
-    private func severity(_ rule: AdjustmentSpec.Rule) -> Int {
+    static func severity(_ rule: AdjustmentSpec.Rule) -> Int {
         switch rule {
         case .painPause: 4
         case .painRollback: 3
@@ -56,99 +60,126 @@ struct PlanAdapter {
         let knee = report.kneePain ?? 0
         let location = knee >= (report.anklePain ?? 0) ? "no joelho" : "no tornozelo"
         let painText = "Dor de \(pain)/10 \(location)"
-        let previousPain = previousResult(before: latest)?.report.maxPain ?? 0
-        let isSevere = pain >= Self.severePain
-            || knee >= Self.kneePainToPostpone
-            || Self.holdPain.contains(previousPain)
+        let previous = previousResult(before: latest)
+        let windowStart = calendar.date(byAdding: .day, value: -Self.pauseWindowDays, to: latest.date)!
+        let moderateTwiceInARow = previous.map {
+            Self.holdPain.contains($0.report.maxPain ?? 0) && $0.date >= windowStart
+        } ?? false
 
-        guard isSevere else {
-            return decision(
+        guard Self.isSevere(report) || moderateTwiceInARow else {
+            return entryDecision(
+                for: latest,
                 rule: .painHold,
                 trigger: "pain:\(latest.id)",
                 reason: "\(painText): o próximo treino repete este, sem avançar no plano.",
-                after: latest.id,
                 repeating: [latest.session.id]
             )
         }
 
-        let pauseStart = calendar.date(byAdding: .day, value: -Self.pauseWindowDays, to: todayStart)!
-        let hadRecentSeverePain = schedule.adjustments.contains {
-            $0.isActive && ($0.rule == .painRollback || $0.rule == .painPause)
-                && $0.createdAt >= pauseStart && !$0.triggerKey.hasPrefix("pain:\(latest.id)")
+        // A dor forte é um fato registrado: conta mesmo que um ajuste anterior tenha sido desfeito.
+        let hadRecentSeverePain = schedule.sequence.contains {
+            $0.id != latest.id && $0.status != .pending && $0.date >= windowStart && $0.date <= latest.date
+                && Self.isSevere($0.report)
         }
         let fromWeek = max(1, latest.week.weekNumber - 1)
         let repeats = sessions(fromWeek: fromWeek, throughWeek: latest.week.weekNumber - 1)
             + latest.week.sessions.filter { $0.sessionNumber <= latest.session.sessionNumber }.map(\.id)
-        let supersedes = schedule.adjustments
-            .filter { $0.isActive && $0.triggerKey == "pain:\(latest.id)" }
-            .map(\.key)
 
         if hadRecentSeverePain {
-            return decision(
+            return entryDecision(
+                for: latest,
                 rule: .painPause,
                 trigger: "pain:\(latest.id):pause",
                 reason: "\(painText), a segunda dor forte em \(Self.pauseWindowDays) dias. O plano está pausado: "
                     + "procure um profissional de saúde antes de voltar a correr.",
-                after: latest.id,
                 repeating: repeats,
-                requiresConfirmation: true,
-                supersedes: supersedes
+                requiresConfirmation: true
             )
         }
-        let resume = max(todayStart, calendar.date(byAdding: .day, value: Self.painRestDays, to: latest.date)!)
-        return decision(
+        let resume = Self.painResumeDate(after: latest.date, today: todayStart, calendar: calendar)
+        let resumeText = resume.formatted(.dateTime.weekday(.wide).day().locale(.ptBR))
+        return entryDecision(
+            for: latest,
             rule: .painRollback,
             trigger: "pain:\(latest.id):rollback",
-            reason: "\(painText): \(Self.painRestDays) dias sem correr e retomada pela Semana \(fromWeek).",
-            after: latest.id,
+            reason: "\(painText): sem correr até \(resumeText) e retomada pela Semana \(fromWeek).",
             repeating: repeats,
-            resume: resume,
-            supersedes: supersedes
+            resume: resume
         )
+    }
+
+    /// Dor que pede adiamento: 6 ou mais em qualquer lugar, ou joelho a partir de 3.
+    static func isSevere(_ report: RunReport) -> Bool {
+        (report.maxPain ?? 0) >= severePain || (report.kneePain ?? 0) >= kneePainToPostpone
+    }
+
+    /// Depois de `painRestDays` dias inteiros sem correr, no primeiro dia de treino disponível.
+    static func painResumeDate(after painDate: Date, today: Date, calendar: Calendar) -> Date {
+        let earliest = calendar.date(byAdding: .day, value: painRestDays + 1, to: calendar.startOfDay(for: painDate))!
+        return ProgramSchedule.nextTrainingDay(onOrAfter: max(earliest, today), calendar: calendar)
     }
 
     // MARK: Faltas
 
     private func missedDecision() -> Decision? {
+        guard let firstWeek = schedule.plan.weeks.first else { return nil }
         let lastCompleted = schedule.sequence.last { $0.status == .completed }
         let referenceDate = lastCompleted?.date ?? calendar.date(byAdding: .day, value: -1, to: schedule.startDate)!
-        // Descanso imposto por dor não conta como falta.
-        let restUntil = schedule.adjustments
-            .filter { $0.isActive && ($0.rule == .painRollback || $0.rule == .painPause) }
-            .compactMap { $0.confirmedAt ?? $0.resumeDate }
-            .max()
-        let since = max(referenceDate, restUntil.map { calendar.date(byAdding: .day, value: -1, to: $0)! } ?? .distantPast)
-        let gap = calendar.dateComponents([.day], from: since, to: todayStart).day ?? 0
-        guard gap >= 5, let insertAfter = lastConsumed else { return nil }
+        // Descanso imposto por dor não conta como falta. A espera pela confirmação da pausa, sim:
+        // depois de muito tempo parado, a retomada precisa recuar como em qualquer outra falta.
+        let painRestEnd = schedule.adjustments.filter(\.isActive).compactMap { adjustment -> Date? in
+            switch adjustment.rule {
+            case .painRollback: adjustment.resumeDate
+            case .painPause: schedule.entry(id: adjustment.insertAfterKey).map {
+                calendar.date(byAdding: .day, value: ProgramSchedule.minimumPainPauseDays, to: $0.date)!
+            }
+            default: nil
+            }
+        }.max()
+        let since = max(referenceDate, painRestEnd.map { calendar.date(byAdding: .day, value: -1, to: $0)! } ?? .distantPast)
+        let daysOff = (calendar.dateComponents([.day], from: since, to: todayStart).day ?? 0) - 1
+        guard daysOff > Self.toleratedDaysOff, var anchor = lastConsumed else { return nil }
 
-        let week = lastCompleted?.week ?? schedule.plan.weeks[0]
-        let (bucket, weeksBack): (String, Int) = switch gap {
-        case 5...7: ("5-7", 0)
+        // Ajustes ainda não começados (nenhuma repetição registrada) que ficaram para trás são
+        // substituídos por este, e as repetições entram no ponto em que eles entravam.
+        var supersedes: [String] = []
+        while let key = anchor.adjustmentKey,
+              let adjustment = activeAdjustment(key), isUntouched(adjustment),
+              let previous = schedule.entry(id: adjustment.insertAfterKey) {
+            supersedes.append(key)
+            anchor = previous
+        }
+        supersedes += schedule.adjustments
+            .filter { $0.isActive && $0.insertAfterKey == anchor.id && isUntouched($0) && !supersedes.contains($0.key) }
+            .map(\.key)
+
+        let week = lastCompleted?.week ?? firstWeek
+        let (bucket, weeksBack): (String, Int) = switch daysOff {
+        case ...7: ("5-7", 0)
         case 8...14: ("8-14", 1)
         case 15...28: ("15-28", 2)
-        default: ("29+", halfPhaseStepBack(from: week))
+        default: ("29+", max(2, halfPhaseStepBack(from: week)))
         }
         var fromWeek = max(1, week.weekNumber - weeksBack)
         while fromWeek > 1, violatesSpikeGuard(firstSessionOf: fromWeek) { fromWeek -= 1 }
 
-        let reference = lastCompleted?.id ?? "start"
-        let trigger = "missed:\(reference):\(bucket)"
-        let supersedes = schedule.adjustments
-            .filter { $0.isActive && $0.triggerKey.hasPrefix("missed:\(reference):") && $0.triggerKey != trigger }
-            .map(\.key)
+        let trigger = "missed:\(lastCompleted?.id ?? "start"):\(bucket)"
+        guard !schedule.adjustments.contains(where: { $0.triggerKey == trigger }) else { return nil }
         let what = fromWeek == week.weekNumber
             ? "repetindo a Semana \(fromWeek)"
             : "retomando pela Semana \(fromWeek)"
-        return decision(
-            rule: .missedSessions,
-            trigger: trigger,
-            reason: "\(gap) dias sem treinar: \(what), a partir de hoje.",
-            after: insertAfter.id,
-            // Refaz da semana de retomada até onde o programa já tinha chegado (inclusive treinos
-            // perdidos), para nenhuma etapa da progressão ser pulada.
-            repeating: sessions(fromWeek: fromWeek, throughWeek: insertAfter.week.weekNumber - 1)
-                + insertAfter.week.sessions.filter { $0.sessionNumber <= insertAfter.session.sessionNumber }.map(\.id),
-            resume: todayStart,
+        return Decision(
+            adjustment: spec(
+                rule: .missedSessions,
+                trigger: trigger,
+                reason: "\(daysOff) dias sem treinar: \(what), a partir de hoje.",
+                after: anchor.id,
+                // Refaz da semana de retomada até onde o programa já tinha chegado (inclusive treinos
+                // perdidos), para nenhuma etapa da progressão ser pulada.
+                repeating: sessions(fromWeek: fromWeek, throughWeek: anchor.week.weekNumber - 1)
+                    + anchor.week.sessions.filter { $0.sessionNumber <= anchor.session.sessionNumber }.map(\.id),
+                resume: todayStart
+            ),
             supersedes: supersedes
         )
     }
@@ -158,7 +189,7 @@ struct PlanAdapter {
         guard let phase = schedule.plan.phases.first(where: { $0.weeks.contains(week) }),
               let first = phase.weeks.first?.weekNumber else { return 0 }
         let target = first + (week.weekNumber - first) / 2
-        return max(1, week.weekNumber - target)
+        return week.weekNumber - target
     }
 
     /// Trava de pico: a primeira sessão da retomada não pode ter mais de 10% de corrida a mais que a
@@ -180,13 +211,14 @@ struct PlanAdapter {
         guard let latest = latestResult, latest.status == .completed, isHard(latest),
               let previous = previousResult(before: latest), previous.status == .completed, isHard(previous)
         else { return nil }
-        return decision(
+        return entryDecision(
+            for: latest,
             rule: .highEffort,
             trigger: "effort:\(latest.id)",
-            reason: "Esforço \(latest.report.effort ?? 0) em dois treinos seguidos: a Semana \(latest.week.weekNumber) "
-                + "vai ser repetida antes de avançar.",
-            after: latest.id,
-            repeating: latest.week.sessions.map(\.id)
+            reason: "Esforço \(latest.report.effort ?? 0) em dois treinos seguidos: os treinos da "
+                + "Semana \(latest.week.weekNumber) até aqui vão ser repetidos antes de avançar.",
+            // Só o que já foi feito: o restante da semana vem em seguida, uma vez só.
+            repeating: latest.week.sessions.filter { $0.sessionNumber <= latest.session.sessionNumber }.map(\.id)
         )
     }
 
@@ -212,6 +244,15 @@ struct PlanAdapter {
         schedule.sequence.last { $0.status != .pending || $0.date < todayStart }
     }
 
+    private func activeAdjustment(_ key: String) -> AdjustmentSpec? {
+        schedule.adjustments.first { $0.key == key && $0.isActive }
+    }
+
+    /// Nenhuma repetição do ajuste tem resultado: dá para substituí-lo sem perder registros.
+    private func isUntouched(_ adjustment: AdjustmentSpec) -> Bool {
+        !schedule.sequence.contains { $0.adjustmentKey == adjustment.key && $0.status != .pending }
+    }
+
     private func sessions(fromWeek: Int, throughWeek: Int) -> [String] {
         guard fromWeek <= throughWeek else { return [] }
         return schedule.plan.weeks
@@ -220,31 +261,69 @@ struct PlanAdapter {
             .map(\.id)
     }
 
-    private func decision(
+    /// Ajuste disparado por um treino (dor ou esforço). Para o mesmo treino vale só o mais
+    /// conservador: um ajuste igual ou mais forte bloqueia; os mais fracos, se não começados,
+    /// são substituídos.
+    private func entryDecision(
+        for entry: ScheduledSession,
+        rule: AdjustmentSpec.Rule,
+        trigger: String,
+        reason: String,
+        repeating sessionIds: [String],
+        resume: Date? = nil,
+        requiresConfirmation: Bool = false
+    ) -> Decision? {
+        let related = schedule.adjustments.filter { $0.triggerEntryId == entry.id }
+        guard !related.contains(where: { $0.triggerKey == trigger }),
+              !related.contains(where: { $0.isActive && Self.severity($0.rule) >= Self.severity(rule) })
+        else { return nil }
+        let supersedes = related
+            .filter { $0.isActive && $0.insertAfterKey == entry.id && isUntouched($0) }
+            .map(\.key)
+        return Decision(
+            adjustment: spec(
+                rule: rule,
+                trigger: trigger,
+                reason: reason,
+                after: entry.id,
+                repeating: sessionIds,
+                // Nunca no passado: um registro feito com atraso começa a valer a partir de hoje.
+                resume: resume ?? todayStart,
+                requiresConfirmation: requiresConfirmation
+            ),
+            supersedes: supersedes
+        )
+    }
+
+    private func spec(
         rule: AdjustmentSpec.Rule,
         trigger: String,
         reason: String,
         after key: String,
         repeating sessionIds: [String],
-        resume: Date? = nil,
-        requiresConfirmation: Bool = false,
-        supersedes: [String] = []
-    ) -> Decision? {
-        guard !schedule.adjustments.contains(where: { $0.triggerKey == trigger }) else { return nil }
-        return Decision(
-            adjustment: AdjustmentSpec(
-                key: makeKey(),
-                createdAt: today,
-                rule: rule,
-                reason: reason,
-                triggerKey: trigger,
-                insertAfterKey: key,
-                repeatSessionIds: sessionIds,
-                resumeDate: resume,
-                requiresConfirmation: requiresConfirmation
-            ),
-            supersedes: supersedes
+        resume: Date?,
+        requiresConfirmation: Bool = false
+    ) -> AdjustmentSpec {
+        AdjustmentSpec(
+            key: makeKey(),
+            createdAt: today,
+            rule: rule,
+            reason: reason,
+            triggerKey: trigger,
+            insertAfterKey: key,
+            repeatSessionIds: sessionIds,
+            resumeDate: resume,
+            requiresConfirmation: requiresConfirmation
         )
+    }
+}
+
+extension AdjustmentSpec {
+    /// Ocorrência que disparou o ajuste, para regras ligadas a um treino (`pain:` e `effort:`).
+    var triggerEntryId: String? {
+        let parts = triggerKey.split(separator: ":")
+        guard parts.count >= 2, parts[0] == "pain" || parts[0] == "effort" else { return nil }
+        return String(parts[1])
     }
 }
 

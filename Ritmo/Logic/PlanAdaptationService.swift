@@ -34,7 +34,11 @@ struct PlanAdaptationService {
     }
 
     /// Desfaz um ajuste. Ele continua guardado (desfeito), para a mesma situação não gerar outro.
-    func undo(_ adjustment: PlanAdjustment) throws {
+    func undo(_ adjustment: PlanAdjustment, today: Date = .now) throws {
+        let records = try context.fetch(FetchDescriptor<TrainingRecord>())
+        let stored = try context.fetch(FetchDescriptor<PlanAdjustment>())
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: stored.map(\.spec), today: today)
+        guard schedule.canUndo(adjustment.spec) else { return }
         adjustment.isUndone = true
         adjustment.isAcknowledged = true
         try context.save()
