@@ -15,7 +15,7 @@ func record(_ sessionId: String, _ status: TrainingStatus, on date: Date) -> Tra
 @MainActor
 func makeContext() throws -> ModelContext {
     let container = try ModelContainer(
-        for: TrainingRecord.self,
+        for: TrainingRecord.self, PlanAdjustment.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
     return ModelContext(container)
@@ -23,5 +23,9 @@ func makeContext() throws -> ModelContext {
 
 @MainActor
 func schedule(_ context: ModelContext) throws -> ProgramSchedule {
-    ProgramSchedule(plan: .bundled, records: try context.fetch(FetchDescriptor<TrainingRecord>()))
+    ProgramSchedule(
+        plan: .bundled,
+        records: try context.fetch(FetchDescriptor<TrainingRecord>()),
+        adjustments: try context.fetch(FetchDescriptor<PlanAdjustment>())
+    )
 }
