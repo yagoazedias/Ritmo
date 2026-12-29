@@ -16,6 +16,8 @@ extension EnvironmentValues {
 }
 
 struct ContentView: View {
+    @AppStorage(AppearanceMode.storageKey) private var appearance: AppearanceMode = .defaultValue
+
     var body: some View {
         TabView {
             Tab("Calendário", systemImage: "calendar") {
@@ -24,8 +26,12 @@ struct ContentView: View {
             Tab("Evolução", systemImage: "chart.line.uptrend.xyaxis") {
                 EvolutionScreen()
             }
+            Tab("Ajustes", systemImage: "gearshape") {
+                SettingsScreen()
+            }
         }
         .tint(Palette.accentText)
+        .appearanceMode(appearance)
         .environment(\.locale, .ptBR)
     }
 }

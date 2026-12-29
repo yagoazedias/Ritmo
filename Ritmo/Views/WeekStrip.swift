@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Os sete dias da semana em pílulas. A pílula amarela desliza até o dia escolhido.
+/// Os sete dias da semana em pílulas. A pílula índigo desliza até o dia escolhido.
 struct WeekStrip: View {
     let days: [Date]
     let schedule: ProgramSchedule
