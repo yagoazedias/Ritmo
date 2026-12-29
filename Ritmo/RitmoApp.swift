@@ -3,11 +3,22 @@ import SwiftUI
 
 @main
 struct RitmoApp: App {
+    private let container: ModelContainer
+
+    init() {
+        do {
+            container = try ModelContainer(for: TrainingRecord.self, PlanAdjustment.self)
+        } catch {
+            fatalError("Não foi possível abrir os dados do Ritmo: \(error)")
+        }
+        PhoneWatchBridge.shared.start(container: container)
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
         }
-        .modelContainer(for: [TrainingRecord.self, PlanAdjustment.self])
+        .modelContainer(container)
     }
 }
 

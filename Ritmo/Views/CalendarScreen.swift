@@ -128,6 +128,10 @@ struct CalendarScreen: View {
                 .presentationCornerRadius(32)
         }
         .task { adaptPlan() }
+        // O relógio recebe os próximos treinos sempre que eles mudam.
+        .task(id: schedule.upcomingWatchWorkouts(today: today)) {
+            PhoneWatchBridge.shared.sync(schedule.upcomingWatchWorkouts(today: today))
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { adaptPlan() }
         }
