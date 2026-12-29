@@ -5,7 +5,7 @@ import Foundation
 ///
 /// O tempo corrido é calculado por datas absolutas (início e pausas), então continua certo
 /// mesmo que o app fique suspenso por um tempo.
-struct WorkoutClock: Equatable, Sendable {
+struct WorkoutClock: Codable, Equatable, Sendable {
     let segments: [WatchWorkout.Segment]
     private(set) var startedAt: Date?
     private(set) var pausedAt: Date?

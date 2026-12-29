@@ -50,10 +50,14 @@ extension WatchWorkout {
 
 extension ProgramSchedule {
     /// Treinos que fazem sentido no relógio: os pendentes a partir de ontem, na ordem, até `limit`.
+    /// Só até 3 dias à frente (cobre sexta → segunda): terminar no relógio um treino mais distante
+    /// o traria para hoje e empurraria o resto do plano sem o corredor ver.
     func upcomingWatchWorkouts(today: Date = .now, limit: Int = 4) -> [WatchWorkout] {
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: today))!
+        let start = calendar.startOfDay(for: today)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: start)!
+        let horizon = calendar.date(byAdding: .day, value: 4, to: start)!
         return entries
-            .filter { $0.status == .pending && $0.date >= yesterday && $0.session.hasPrescription }
+            .filter { $0.status == .pending && $0.date >= yesterday && $0.date < horizon && $0.session.hasPrescription }
             .prefix(limit)
             .map(WatchWorkout.init(entry:))
     }

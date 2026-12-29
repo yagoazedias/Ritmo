@@ -49,10 +49,19 @@ final class PhoneWatchBridge: NSObject {
 
     /// Treino terminado no relógio: concluído no dia em que foi feito. Se estava marcado para
     /// depois, vem para hoje antes (um treino futuro não aceita resultado).
+    ///
+    /// Já registrado no iPhone: ignora. Repetição que sumiu (o ajuste foi desfeito): vale para
+    /// o treino original, se ele ainda estiver pendente.
     private func complete(id: String, at date: Date) {
         guard let context = container?.mainContext else { return }
         var schedule = currentSchedule(context)
-        guard var entry = schedule.entry(id: id), entry.status == .pending else { return }
+        let baseId = String(id.split(separator: "#").first ?? Substring(id))
+        guard var entry = schedule.entry(id: id) ?? schedule.entry(id: baseId),
+              entry.status == .pending else {
+            resync()
+            return
+        }
+        let id = entry.id
         do {
             if schedule.isFuture(entry, today: date) {
                 try TrainingRecorder(context: context, schedule: schedule).reschedule(entry, to: date, now: date)
@@ -61,7 +70,8 @@ final class PhoneWatchBridge: NSObject {
                 entry = moved
             }
             try TrainingRecorder(context: context, schedule: schedule).complete(entry, now: date)
-            try PlanAdaptationService(context: context, plan: plan).run(today: date)
+            // A adaptação olha para a frente a partir de hoje, mesmo que o aviso chegue atrasado.
+            try PlanAdaptationService(context: context, plan: plan).run(today: .now)
             resync()
         } catch {
             assertionFailure("Falha ao concluir treino vindo do relógio: \(error)")

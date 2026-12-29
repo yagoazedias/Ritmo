@@ -8,9 +8,20 @@ struct RitmoWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
-                WorkoutListView()
-            }
+            RootView()
+        }
+    }
+}
+
+private struct RootView: View {
+    @Bindable private var store = WatchStore.shared
+
+    var body: some View {
+        NavigationStack {
+            WorkoutListView()
+                .navigationDestination(isPresented: $store.isShowingTimer) {
+                    TimerView()
+                }
         }
     }
 }

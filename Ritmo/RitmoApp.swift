@@ -11,7 +11,10 @@ struct RitmoApp: App {
         } catch {
             fatalError("Não foi possível abrir os dados do Ritmo: \(error)")
         }
-        PhoneWatchBridge.shared.start(container: container)
+        // Nos testes o app só hospeda a suíte: sem conversa com o relógio.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            PhoneWatchBridge.shared.start(container: container)
+        }
     }
 
     var body: some Scene {

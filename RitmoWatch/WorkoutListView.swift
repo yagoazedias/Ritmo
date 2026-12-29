@@ -6,18 +6,28 @@ struct WorkoutListView: View {
 
     var body: some View {
         Group {
-            if store.workouts.isEmpty {
+            if store.workouts.isEmpty && store.activeRun == nil {
                 ContentUnavailableView(
                     "Sem treinos",
                     systemImage: "iphone.radiowaves.left.and.right",
                     description: Text("Abra o Ritmo no iPhone para enviar os próximos treinos.")
                 )
             } else {
-                List(store.workouts) { workout in
-                    NavigationLink {
-                        TimerView(workout: workout)
-                    } label: {
-                        WorkoutRow(workout: workout)
+                List {
+                    if let run = store.activeRun, run.clock.isStarted, !run.isFinished {
+                        Button {
+                            store.open(run.workout)
+                        } label: {
+                            Label("Em andamento: \(run.workout.title)", systemImage: "timer")
+                                .foregroundStyle(WatchPalette.indigo)
+                        }
+                    }
+                    ForEach(store.workouts) { workout in
+                        Button {
+                            store.open(workout)
+                        } label: {
+                            WorkoutRow(workout: workout)
+                        }
                     }
                 }
             }

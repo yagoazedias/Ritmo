@@ -1,32 +1,33 @@
 import SwiftUI
 
-/// Cronômetro regressivo do treino: o trecho atual em destaque, quanto falta e o próximo.
+/// Cronômetro regressivo da corrida aberta no `WatchStore`: o trecho atual em destaque,
+/// quanto falta e o próximo.
 struct TimerView: View {
-    @State private var timer: RunTimer
-    @Environment(\.dismiss) private var dismiss
+    private let store = WatchStore.shared
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
-
-    init(workout: WatchWorkout) {
-        _timer = State(initialValue: RunTimer(workout: workout))
-    }
 
     var body: some View {
         Group {
-            if timer.isFinished {
-                FinishView(workout: timer.workout) { dismiss() }
-            } else if timer.clock.isStarted {
-                running
+            if let timer = store.activeRun {
+                if timer.isFinished {
+                    FinishView(timer: timer)
+                } else if timer.clock.isStarted {
+                    running(timer)
+                } else {
+                    preview(timer)
+                }
             } else {
-                preview
+                ProgressView()
             }
         }
-        .navigationBarBackButtonHidden(timer.clock.isStarted && !timer.isFinished)
-        .onDisappear { timer.stop() }
+        .navigationBarBackButtonHidden(store.activeRun.map { $0.clock.isStarted } ?? false)
+        // Voltar sem ter começado descarta; uma corrida em andamento continua no store.
+        .onDisappear { store.closeTimer() }
     }
 
     // MARK: Antes de começar
 
-    private var preview: some View {
+    private func preview(_ timer: RunTimer) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
                 Text(timer.workout.title)
@@ -57,7 +58,7 @@ struct TimerView: View {
 
     // MARK: Correndo
 
-    private var running: some View {
+    private func running(_ timer: RunTimer) -> some View {
         TimelineView(.periodic(from: .now, by: isLuminanceReduced ? 1 : 0.25)) { context in
             let clock = timer.clock
             if let position = clock.position(at: context.date) {
@@ -77,23 +78,35 @@ struct TimerView: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(segment.kind.color)
 
-                    ZStack {
-                        Circle()
-                            .stroke(segment.kind.color.opacity(0.25), lineWidth: 7)
-                        Circle()
-                            .trim(from: 0, to: 1 - position.progress)
-                            .stroke(segment.kind.color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                        Text(position.remaining.clockText)
-                            .font(.system(size: 38, weight: .semibold, design: .rounded).monospacedDigit())
-                            .minimumScaleFactor(0.6)
-                            .contentTransition(.numericText(countsDown: true))
-                    }
-                    .padding(.horizontal, 10)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(segment.title), faltam \(position.remaining / 60) minutos e \(position.remaining % 60) segundos")
+                    Text(position.remaining.clockText)
+                        .font(.system(size: 56, weight: .semibold, design: .rounded).monospacedDigit())
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                        .contentTransition(.numericText(countsDown: true))
+                        .accessibilityLabel("\(segment.title), faltam \(position.remaining / 60) minutos e \(position.remaining % 60) segundos")
 
-                    if let target = segment.target {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(segment.kind.color.opacity(0.25))
+                            Capsule().fill(segment.kind.color)
+                                .frame(width: proxy.size.width * position.progress)
+                        }
+                    }
+                    .frame(height: 6)
+                    .padding(.horizontal, 8)
+                    .accessibilityHidden(true)
+
+                    if let notice = timer.backgroundNotice {
+                        Button {
+                            timer.renewBackground()
+                        } label: {
+                            Text("\(notice) Toque para continuar vibrando.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(WatchPalette.rose)
+                                .multilineTextAlignment(.center)
+                        }
+                        .buttonStyle(.plain)
+                    } else if let target = segment.target {
                         Text(target)
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
@@ -132,38 +145,39 @@ struct TimerView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Encerrar", systemImage: "xmark") {
-                    timer.stop()
-                    dismiss()
+                    timer.end()
                 }
             }
         }
     }
 }
 
-/// Fim do treino: marcar como concluído no iPhone ou só fechar.
+/// Fim do treino (ou encerrado antes): marcar como concluído no iPhone ou descartar.
 private struct FinishView: View {
-    let workout: WatchWorkout
-    let onClose: () -> Void
+    let timer: RunTimer
+    private let store = WatchStore.shared
 
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: timer.endedEarly ? "stop.circle.fill" : "checkmark.circle.fill")
                     .font(.system(size: 40))
                     .foregroundStyle(WatchPalette.indigo)
-                Text("Treino concluído!")
+                Text(timer.endedEarly ? "Treino encerrado" : "Treino concluído!")
                     .font(.headline)
-                Text("Registre no iPhone como foi: esforço, dor e clima.")
+                Text("Depois, registre no iPhone como foi: esforço, dor e clima.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button("Marcar como concluído") {
-                    WatchStore.shared.markCompleted(workout)
-                    onClose()
+                    store.completeRun()
                 }
                 .tint(WatchPalette.indigo)
-                Button("Fechar", role: .cancel, action: onClose)
+                Button(timer.endedEarly ? "Descartar" : "Fechar", role: .cancel) {
+                    store.discardRun()
+                }
             }
         }
+        .navigationBarBackButtonHidden(true)
     }
 }

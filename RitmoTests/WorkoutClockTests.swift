@@ -46,6 +46,36 @@ struct WorkoutClockTests {
         #expect(clock.endOfCurrentSegment(at: at(30)) == at(150))
     }
 
+    @Test func skippingTheLastSegmentFinishesTheWorkout() {
+        var clock = example
+        clock.skip(at: at(10))
+        clock.skip(at: at(20))
+        #expect(clock.position(at: at(20))?.index == 2)
+        clock.skip(at: at(30))
+        #expect(clock.isFinished(at: at(30)))
+        clock.skip(at: at(40))
+        #expect(clock.isFinished(at: at(40)))
+    }
+
+    @Test func skippingWhilePausedStartsTheNextSegmentOnResume() {
+        var clock = example
+        clock.pause(at: at(100))
+        clock.skip(at: at(200))
+        #expect(clock.position(at: at(300)) == .init(index: 1, remaining: 120, progress: 0))
+        clock.resume(at: at(400))
+        #expect(clock.position(at: at(460))?.remaining == 60)
+    }
+
+    @Test func clockSurvivesBeingSavedAndRestored() throws {
+        var clock = example
+        clock.pause(at: at(100))
+        clock.resume(at: at(130))
+        clock.skip(at: at(200))
+        let restored = try JSONDecoder().decode(WorkoutClock.self, from: JSONEncoder().encode(clock))
+        #expect(restored == clock)
+        #expect(restored.position(at: at(700)) == clock.position(at: at(700)))
+    }
+
     @Test func notStartedStaysAtTheBeginning() {
         let clock = WorkoutClock(segments: [segment(.run, minutes: 1)])
         #expect(!clock.isStarted)
@@ -97,10 +127,10 @@ struct WatchWorkoutBuilderTests {
         #expect(workout.segments[1].title == "Correndo leve")
     }
 
-    @Test func sendsPendingSessionsFromYesterdayOn() {
-        let today = day(2026, 12, 30)
-        let upcoming = schedule.upcomingWatchWorkouts(today: today)
-        // Ontem (29/12) não tinha treino; os próximos são 30/12, 01/01, 04/01 e 06/01.
-        #expect(upcoming.map(\.id) == ["w05-s2", "w05-s3", "w06-s1", "w06-s2"])
+    @Test func sendsPendingSessionsFromYesterdayToThreeDaysAhead() {
+        // Ontem (29/12) não tinha treino; 30/12 e 01/01 entram, 04/01 fica de fora.
+        #expect(schedule.upcomingWatchWorkouts(today: day(2026, 12, 30)).map(\.id) == ["w05-s2", "w05-s3"])
+        // Sexta 01/01 → segunda 04/01 cabe nos 3 dias.
+        #expect(schedule.upcomingWatchWorkouts(today: day(2027, 1, 1)).map(\.id) == ["w05-s3", "w06-s1"])
     }
 }
