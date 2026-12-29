@@ -609,192 +609,490 @@
         {
           "id": "week-09",
           "weekNumber": 9,
-          "focus": null,
-          "description": null,
+          "focus": "Correr 30 minutos e conhecer o ritmo moderado.",
+          "description": "Um treino leve, um com trechos moderados e um longão de 28 minutos.",
           "sessions": [
             {
               "id": "w09-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 25,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w09-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 4,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 3,
+                      "intensity": "steady"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Trechos moderados: respiração mais forte, mas ainda controlada."
             },
             {
               "id": "w09-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 28,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-10",
           "weekNumber": 10,
-          "focus": null,
-          "description": null,
+          "focus": "Aumentar o tempo de corrida contínua.",
+          "description": "Os trechos moderados ficam mais longos e o longão chega a 30 minutos.",
           "sessions": [
             {
               "id": "w10-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 26,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w10-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "steady"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Trechos moderados de 5 minutos, com 2 minutos leves entre eles."
             },
             {
               "id": "w10-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-11",
           "weekNumber": 11,
-          "focus": null,
-          "description": null,
+          "focus": "Completar os primeiros 5 km sem parar.",
+          "description": "No longão de 33 minutos, em ritmo leve, você passa dos 5 km.",
           "sessions": [
             {
               "id": "w11-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 28,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w11-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 6,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 2,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 8,
+                      "intensity": "steady"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Dois trechos moderados de 8 minutos."
             },
             {
               "id": "w11-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 33,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: em 33 minutos você deve passar dos 5 km sem parar."
             }
           ]
         },
         {
           "id": "week-12",
           "weekNumber": 12,
-          "focus": null,
-          "description": null,
+          "focus": "Semana de descarga.",
+          "description": "Menos volume para o corpo absorver as últimas semanas.",
           "sessions": [
             {
               "id": "w12-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 24,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w12-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 15,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 4,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 1,
+                      "intensity": "steady"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 1,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Semana mais leve: acelerações curtas de 1 minuto, sem forçar."
             },
             {
               "id": "w12-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-13",
           "weekNumber": 13,
-          "focus": null,
-          "description": null,
+          "focus": "Sustentar o ritmo moderado.",
+          "description": "Um trecho moderado contínuo de 12 minutos e longão de 36 minutos.",
           "sessions": [
             {
               "id": "w13-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w13-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 12,
+                      "intensity": "steady"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Trecho moderado contínuo: firme, mas sem chegar ao limite."
             },
             {
               "id": "w13-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 36,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-14",
           "weekNumber": 14,
-          "focus": null,
-          "description": null,
+          "focus": "Consolidar a base aeróbica.",
+          "description": "Trecho moderado de 15 minutos e longão de 39 minutos.",
           "sessions": [
             {
               "id": "w14-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w14-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 8,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 15,
+                      "intensity": "steady"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "15 minutos moderados sem parar."
             },
             {
               "id": "w14-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 39,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         }
@@ -808,192 +1106,540 @@
         {
           "id": "week-15",
           "weekNumber": 15,
-          "focus": null,
-          "description": null,
+          "focus": "Conhecer o ritmo de limiar.",
+          "description": "Primeiro treino no limiar: trechos curtos, com trote para recuperar.",
           "sessions": [
             {
               "id": "w15-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w15-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 5,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "threshold"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 1,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Limiar: forte e constante, dá para falar só palavras soltas."
             },
             {
               "id": "w15-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 42,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-16",
           "weekNumber": 16,
-          "focus": null,
-          "description": null,
+          "focus": "Primeiros tiros.",
+          "description": "Tiros de 1 minuto um pouco mais rápidos que o ritmo de prova.",
           "sessions": [
             {
               "id": "w16-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w16-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 6,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 1,
+                      "intensity": "interval"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Tiros: rápido e solto, sem correr no limite. Trote bem leve entre eles."
             },
             {
               "id": "w16-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 44,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-17",
           "weekNumber": 17,
-          "focus": null,
-          "description": null,
+          "focus": "Alongar os trechos no limiar.",
+          "description": "Três blocos de 5 minutos no limiar.",
           "sessions": [
             {
               "id": "w17-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 32,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w17-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "threshold"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "5 minutos no limiar, 2 de trote, três vezes."
             },
             {
               "id": "w17-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 45,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-18",
           "weekNumber": 18,
-          "focus": null,
-          "description": null,
+          "focus": "Semana de descarga.",
+          "description": "Volume menor; os tiros ficam, mais curtos.",
           "sessions": [
             {
               "id": "w18-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 25,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w18-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 4,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 1,
+                      "intensity": "interval"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Semana mais leve: só quatro tiros de 1 minuto."
             },
             {
               "id": "w18-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 36,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-19",
           "weekNumber": 19,
-          "focus": null,
-          "description": null,
+          "focus": "Tiros longos para ganhar velocidade.",
+          "description": "Cinco tiros de 3 minutos: o treino mais duro até aqui.",
           "sessions": [
             {
               "id": "w19-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w19-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 5,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 3,
+                      "intensity": "interval"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Tiros de 3 minutos: mantenha o mesmo ritmo em todos, do primeiro ao último."
             },
             {
               "id": "w19-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 45,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-20",
           "weekNumber": 20,
-          "focus": null,
-          "description": null,
+          "focus": "Resistência no limiar.",
+          "description": "Dois blocos de 10 minutos no limiar.",
           "sessions": [
             {
               "id": "w20-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 32,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w20-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 2,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "threshold"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Dois blocos longos no limiar: constância é mais importante que velocidade."
             },
             {
               "id": "w20-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 45,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         }
@@ -1007,128 +1653,401 @@
         {
           "id": "week-21",
           "weekNumber": 21,
-          "focus": null,
-          "description": null,
+          "focus": "Conhecer o ritmo de prova.",
+          "description": "Cinco trechos de 4 minutos a 4:37/km.",
           "sessions": [
             {
               "id": "w21-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w21-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 5,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 4,
+                      "intensity": "race"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Ritmo de prova: 4:37/km, ou 13 km/h na esteira. Já são 4,3 km nesse ritmo."
             },
             {
               "id": "w21-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 45,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão leve: o objetivo é o tempo correndo, não a velocidade."
             }
           ]
         },
         {
           "id": "week-22",
           "weekNumber": 22,
-          "focus": null,
-          "description": null,
+          "focus": "Alongar o ritmo de prova.",
+          "description": "Três trechos de 7 minutos a 4:37/km e longão com final no limiar.",
           "sessions": [
             {
               "id": "w22-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w22-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 7,
+                      "intensity": "race"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Três trechos de 7 minutos no ritmo de prova."
             },
             {
               "id": "w22-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 25,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 12,
+                      "intensity": "threshold"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão com 12 minutos no limiar no meio: treina correr forte já cansado."
             }
           ]
         },
         {
           "id": "week-23",
           "weekNumber": 23,
-          "focus": null,
-          "description": null,
+          "focus": "Início do polimento.",
+          "description": "Volume menor, intensidade mantida.",
           "sessions": [
             {
               "id": "w23-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 25,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w23-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 2,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 8,
+                      "intensity": "race"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 3,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Dois trechos de 8 minutos no ritmo de prova."
             },
             {
               "id": "w23-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 30,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Longão mais curto: o corpo começa a descansar para a prova."
             }
           ]
         },
         {
           "id": "week-24",
           "weekNumber": 24,
-          "focus": null,
-          "description": null,
+          "focus": "Polimento e teste final.",
+          "description": "Dois treinos curtos e, na sexta, os 5 km a 4:37/km.",
           "sessions": [
             {
               "id": "w24-s1",
               "sessionNumber": 1,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 20,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Treino leve: dá para conversar enquanto corre. Cansado ou com calor, vá mais devagar."
             },
             {
               "id": "w24-s2",
               "sessionNumber": 2,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 8,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 3,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "race"
+                    },
+                    {
+                      "activity": "run",
+                      "minutes": 2,
+                      "intensity": "jog"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "easy"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Só para soltar as pernas: três trechos curtos no ritmo de prova."
             },
             {
               "id": "w24-s3",
               "sessionNumber": 3,
-              "warmup": null,
-              "intervals": [],
-              "cooldown": null,
-              "description": null
+              "warmup": 5,
+              "intervals": [
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 10,
+                      "intensity": "easy"
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 23,
+                      "intensity": "race",
+                      "maxMinutes": 24
+                    }
+                  ]
+                },
+                {
+                  "repetitions": 1,
+                  "steps": [
+                    {
+                      "activity": "run",
+                      "minutes": 5,
+                      "intensity": "jog"
+                    }
+                  ]
+                }
+              ],
+              "cooldown": 5,
+              "description": "Teste final: 5 km a 4:37/km (23:05), ou 13 km/h na esteira. Comece controlado e acelere no último quilômetro, se sobrar."
             }
           ]
         }
