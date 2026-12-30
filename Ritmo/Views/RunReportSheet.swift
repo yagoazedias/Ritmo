@@ -106,7 +106,7 @@ struct RunReportSheet: View {
         let base = "Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber)"
         switch request.purpose {
         case .complete: return "\(base). Tudo é opcional: registre o que for útil."
-        case .skip: return "\(base). Se foi por dor ou pelo clima, marque aqui. É opcional."
+        case .skip: return "\(base). Sem dor, o treino passa para o próximo dia e os seguintes se reorganizam. Com dor, o plano se ajusta para você descansar."
         case .edit: return base
         }
     }
@@ -114,7 +114,7 @@ struct RunReportSheet: View {
     private var saveTitle: String {
         switch request.purpose {
         case .complete: "Concluir treino"
-        case .skip: "Marcar como não feito"
+        case .skip: TrainingRecorder.painNeedsRest(report) ? "Marcar como não feito" : "Remarcar treino"
         case .edit: "Salvar"
         }
     }
