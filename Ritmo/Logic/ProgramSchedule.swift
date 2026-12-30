@@ -118,6 +118,9 @@ struct ProgramSchedule {
         var flowing = false
         var minimumNext: Date?
         var previous: Date?
+        // Fora de um ajuste: depois de um treino adiado, primeiro dia em que o próximo pode cair
+        // (um dia de descanso, seg/qua/sex). `nil` quando o plano já voltou às datas originais.
+        var pushFloor: Date?
         for slot in slots {
             let record = recordsBySession[slot.key]
             let planned = Self.defaultDate(
@@ -130,16 +133,27 @@ struct ProgramSchedule {
                 let earliest = max(minimumNext ?? .distantPast, calendar.date(byAdding: .day, value: 2, to: previous)!)
                 natural = Self.nextTrainingDay(onOrAfter: earliest, calendar: calendar)
                 minimumNext = nil
+            } else if let pushFloor {
+                natural = max(planned, pushFloor)
             } else {
                 natural = planned
             }
-            let date = record.map { calendar.startOfDay(for: $0.scheduledDate) } ?? natural
+            var date = record.map { calendar.startOfDay(for: $0.scheduledDate) } ?? natural
+            // Um treino adiado (registro pendente) nunca fica colado no anterior enquanto o plano está
+            // sendo reorganizado, nem antes de repetições que um ajuste inseriu na frente dele.
+            if record?.status == .pending, flowing || pushFloor != nil, let previous {
+                let earliest = Self.nextTrainingDay(
+                    onOrAfter: calendar.date(byAdding: .day, value: 2, to: previous)!, calendar: calendar
+                )
+                date = max(date, earliest)
+            }
             entries.append(ScheduledSession(
                 session: slot.session,
                 week: slot.week,
                 phase: slot.phase,
                 date: date,
-                plannedDate: natural,
+                // Num ajuste, a data redistribuída; num adiamento, a do plano ("Reagendado de ...").
+                plannedDate: flowing ? natural : planned,
                 status: record?.status ?? .pending,
                 report: record?.report ?? .empty,
                 key: slot.key,
@@ -148,10 +162,12 @@ struct ProgramSchedule {
             // Quem anda junto parte do treino mais tarde até aqui: um treino feito antes da data não
             // puxa os seguintes para trás de um adiado.
             previous = max(previous ?? date, date)
-            // Treino adiado (registro com data depois da natural): os seguintes sem data registrada
-            // andam junto, sempre com um dia de descanso e em seg/qua/sex, como depois de um ajuste.
-            if date > natural {
-                flowing = true
+            // Treino depois da data do plano (adiado, ou empurrado por um adiado): o próximo anda junto,
+            // com um dia de descanso. Quando um treino volta à data do plano, a reorganização acaba.
+            if !flowing, let previous {
+                pushFloor = date > planned
+                    ? Self.nextTrainingDay(onOrAfter: calendar.date(byAdding: .day, value: 2, to: previous)!, calendar: calendar)
+                    : nil
             }
             if let anchor = anchors[slot.key] {
                 flowing = true
@@ -193,10 +209,20 @@ struct ProgramSchedule {
 
     // MARK: - Consultas
 
-    /// Dia para onde "Adiar" leva o treino: o dia seguinte ao dele, ou hoje se ele já passou.
+    /// Só treinos pendentes de verdade: não os já registrados nem os que um ajuste já repôs.
+    func canPostpone(_ entry: ScheduledSession, today: Date) -> Bool {
+        entry.status == .pending && state(of: entry, today: today) != .skipped
+    }
+
+    /// Dia para onde "Adiar" leva o treino: o dia seguinte ao dele, ou hoje se ele já passou,
+    /// pulando dias que já têm outro treino registrado.
     func postponeDate(for entry: ScheduledSession, today: Date) -> Date {
         let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: entry.date))!
-        return max(nextDay, calendar.startOfDay(for: today))
+        var target = max(nextDay, calendar.startOfDay(for: today))
+        while entries(on: target).contains(where: { $0.id != entry.id && $0.status != .pending }) {
+            target = calendar.date(byAdding: .day, value: 1, to: target)!
+        }
+        return target
     }
 
     /// "Adiar para amanhã", "Passar para hoje" ou "Adiar para qui., 31 dez.".

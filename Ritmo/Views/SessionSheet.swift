@@ -151,7 +151,7 @@ struct SessionDetailView: View {
                 .buttonStyle(SunButtonStyle())
                 .disabled(isFuture || entry.status == .completed)
 
-                if entry.status != .completed {
+                if schedule.canPostpone(entry, today: today) {
                     Button { onAction(.postpone) } label: {
                         Label(schedule.postponeTitle(for: entry, today: today), systemImage: "arrow.turn.down.right")
                             .frame(maxWidth: .infinity)
@@ -178,7 +178,7 @@ struct SessionDetailView: View {
                         .font(.footnote)
                         .foregroundStyle(Palette.mutedInk)
                 }
-                if entry.status != .completed {
+                if schedule.canPostpone(entry, today: today) {
                     PostponeNote()
                 }
             }

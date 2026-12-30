@@ -66,7 +66,7 @@ struct TrainingRecorder {
     /// Falta avisada: o treino passa para o dia seguinte, sem resultado, e os treinos depois dele
     /// se reorganizam sozinhos (ver `ProgramSchedule`).
     func postpone(_ entry: ScheduledSession, now: Date = .now) throws {
-        guard entry.status != .completed else { return }
+        guard schedule.canPostpone(entry, today: now) else { return }
         let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)
         record.scheduledDate = schedule.postponeDate(for: entry, today: now)
         record.status = .pending
