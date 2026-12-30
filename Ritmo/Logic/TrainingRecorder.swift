@@ -63,6 +63,19 @@ struct TrainingRecorder {
         try context.save()
     }
 
+    /// Falta avisada: o treino passa para o dia seguinte, sem resultado, e os treinos depois dele
+    /// se reorganizam sozinhos (ver `ProgramSchedule`).
+    func postpone(_ entry: ScheduledSession, now: Date = .now) throws {
+        guard entry.status != .completed else { return }
+        let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)
+        record.scheduledDate = schedule.postponeDate(for: entry, today: now)
+        record.status = .pending
+        record.completedDate = nil
+        record.report = .empty
+        record.updatedAt = now
+        try context.save()
+    }
+
     private func setResult(_ status: TrainingStatus, for entry: ScheduledSession, report: RunReport, now: Date) throws {
         guard schedule.canRecordResult(for: entry, today: now) else { throw RecordError.futureSession }
         let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)

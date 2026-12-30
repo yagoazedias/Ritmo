@@ -204,6 +204,8 @@ struct CalendarScreen: View {
                 try recorder.removeRecord(for: entry)
             case .reschedule(let date):
                 try recorder.reschedule(entry, to: date)
+            case .postpone:
+                try recorder.postpone(entry)
             }
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")

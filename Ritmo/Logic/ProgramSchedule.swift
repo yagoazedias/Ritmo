@@ -145,7 +145,14 @@ struct ProgramSchedule {
                 key: slot.key,
                 adjustmentKey: slot.adjustmentKey
             ))
-            previous = date
+            // Quem anda junto parte do treino mais tarde até aqui: um treino feito antes da data não
+            // puxa os seguintes para trás de um adiado.
+            previous = max(previous ?? date, date)
+            // Treino adiado (registro com data depois da natural): os seguintes sem data registrada
+            // andam junto, sempre com um dia de descanso e em seg/qua/sex, como depois de um ajuste.
+            if date > natural {
+                flowing = true
+            }
             if let anchor = anchors[slot.key] {
                 flowing = true
                 minimumNext = Self.resumeDate(for: anchor, after: date, today: todayStart, calendar: calendar)
@@ -185,6 +192,23 @@ struct ProgramSchedule {
     }
 
     // MARK: - Consultas
+
+    /// Dia para onde "Adiar" leva o treino: o dia seguinte ao dele, ou hoje se ele já passou.
+    func postponeDate(for entry: ScheduledSession, today: Date) -> Date {
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: entry.date))!
+        return max(nextDay, calendar.startOfDay(for: today))
+    }
+
+    /// "Adiar para amanhã", "Passar para hoje" ou "Adiar para qui., 31 dez.".
+    func postponeTitle(for entry: ScheduledSession, today: Date) -> String {
+        let target = postponeDate(for: entry, today: today)
+        if calendar.isDate(target, inSameDayAs: today) { return "Passar para hoje" }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)),
+           calendar.isDate(target, inSameDayAs: tomorrow) {
+            return "Adiar para amanhã"
+        }
+        return "Adiar para \(target.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(.ptBR)))"
+    }
 
     func entry(id: String) -> ScheduledSession? {
         entries.first { $0.id == id }
