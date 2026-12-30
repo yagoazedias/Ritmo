@@ -256,7 +256,7 @@ private struct RestCard: View {
     private var isToday: Bool { schedule.calendar.isDate(day, inSameDayAs: today) }
     /// Corrida já feita: hoje ou antes, a partir do início do programa, uma por dia.
     private var canLogExtraRun: Bool {
-        day <= schedule.calendar.startOfDay(for: today) && day >= schedule.startDate
+        day <= schedule.calendar.startOfDay(for: today) && isInProgram
             && schedule.extraRuns(on: day).isEmpty
     }
 

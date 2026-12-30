@@ -22,7 +22,7 @@ struct ExtraRunSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    Text("\(request.day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.ptBR)).capitalizedFirst). Fica fora do plano, mas dor e dias sem treinar contam para os ajustes.")
+                    Text("\(request.day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.ptBR)).capitalizedFirst). Fica fora do plano, mas conta como dia de treino, e a dor ajusta o plano.")
                         .font(.subheadline)
                         .foregroundStyle(Palette.mutedInk)
 
@@ -35,13 +35,15 @@ struct ExtraRunSheet: View {
                         .padding(.vertical, 10)
                         .padding(.horizontal, 16)
                         .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .accessibilityLabel("Duração")
+                        .accessibilityValue("\(minutes) minutos")
                     }
 
                     section("Esforço", footer: "Quão pesado foi, de 1 (muito leve) a 10 (máximo).") {
                         EffortSlider(value: $report.effort)
                     }
 
-                    section("Dor", footer: "Toque onde doeu e ajuste a intensidade. Dor a partir de 3 ajusta o plano para você descansar.") {
+                    section("Dor", footer: "Toque onde doeu e ajuste a intensidade. Dor a partir de 3 segura o plano; dor forte pede descanso.") {
                         PainSelector(ankle: $report.anklePain, knee: $report.kneePain)
                     }
 
@@ -102,6 +104,7 @@ struct ExtraRunSheet: View {
 struct ExtraRunCard: View {
     let run: ExtraRun
     let onRemove: () -> Void
+    @State private var confirmingRemoval = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -120,9 +123,14 @@ struct ExtraRunCard: View {
                         .foregroundStyle(Palette.mutedInk)
                 }
                 Spacer()
-                Button("Apagar corrida livre", systemImage: "trash", action: onRemove)
+                Button("Apagar corrida livre", systemImage: "trash") { confirmingRemoval = true }
                     .labelStyle(.iconOnly)
                     .buttonStyle(SoftButtonStyle())
+                    .confirmationDialog("Apagar esta corrida livre?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+                        Button("Apagar", role: .destructive, action: onRemove)
+                    } message: {
+                        Text("Os ajustes de dor que ela causou também deixam de valer.")
+                    }
             }
             if !run.report.summary.isEmpty {
                 ReportSummaryView(report: run.report)

@@ -107,6 +107,11 @@ struct TrainingRecorder {
     func removeExtraRun(id: String) throws {
         guard id.hasPrefix(TrainingRecord.extraRunPrefix), let record = existingRecord(for: id) else { return }
         context.delete(record)
+        // Ajustes que essa corrida disparou (dor) deixam de valer junto com ela.
+        let prefix = "pain:\(id):"
+        for adjustment in (try? context.fetch(FetchDescriptor<PlanAdjustment>())) ?? [] where adjustment.triggerKey.hasPrefix(prefix) {
+            adjustment.isUndone = true
+        }
         try context.save()
     }
 

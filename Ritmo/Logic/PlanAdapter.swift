@@ -62,9 +62,11 @@ struct PlanAdapter {
         let painText = "Dor de \(pain)/10 \(location)"
         let previous = previousResult(before: latest)
         let windowStart = calendar.date(byAdding: .day, value: -Self.pauseWindowDays, to: latest.date)!
-        let moderateTwiceInARow = previous.map {
+        let moderateTwiceInARow = (previous.map {
             Self.holdPain.contains($0.report.maxPain ?? 0) && $0.date >= windowStart
-        } ?? false
+        } ?? false) || schedule.extraRuns.contains {
+            $0.date >= windowStart && $0.date <= latest.date && Self.holdPain.contains($0.report.maxPain ?? 0)
+        }
 
         guard Self.isSevere(report) || moderateTwiceInARow else {
             return entryDecision(
@@ -154,6 +156,7 @@ struct PlanAdapter {
                 + anchor.week.sessions.filter { $0.sessionNumber <= anchor.session.sessionNumber }.map(\.id)
             if severeBefore && Self.isSevere(report) {
                 rule = .painPause
+                resume = calendar.date(byAdding: .day, value: ProgramSchedule.minimumPainPauseDays, to: run.date)!
                 reason = "\(painText), a segunda dor forte em \(Self.pauseWindowDays) dias. O plano está pausado: "
                     + "procure um profissional de saúde antes de voltar a correr."
             } else {
@@ -167,11 +170,13 @@ struct PlanAdapter {
             reason = "\(painText): o próximo treino repete o último, sem avançar no plano."
         }
         let trigger = "pain:\(run.id):\(rule.rawValue)"
+        // Um ajuste igual ou mais forte já ativo vale; os mais fracos e não começados saem.
+        let painRules: Set<AdjustmentSpec.Rule> = [.painHold, .painRollback, .painPause]
+        let active = schedule.adjustments.filter { $0.isActive && painRules.contains($0.rule) }
         guard !schedule.adjustments.contains(where: { $0.triggerKey == trigger }),
-              !schedule.adjustments.contains(where: {
-                  $0.isActive && $0.insertAfterKey == anchor.id && Self.severity($0.rule) >= Self.severity(rule)
-              })
+              !active.contains(where: { Self.severity($0.rule) >= Self.severity(rule) })
         else { return nil }
+        let superseded = active.filter { Self.severity($0.rule) < Self.severity(rule) && isUntouched($0) }
         return Decision(adjustment: spec(
             rule: rule,
             trigger: trigger,
@@ -180,7 +185,7 @@ struct PlanAdapter {
             repeating: repeats,
             resume: resume,
             requiresConfirmation: rule == .painPause
-        ))
+        ), supersedes: superseded.map(\.key))
     }
 
     // MARK: Faltas
@@ -269,10 +274,10 @@ struct PlanAdapter {
         guard let session = schedule.plan.weeks.first(where: { $0.weekNumber == weekNumber })?.sessions.first,
               let minutes = session.runMinutes else { return false }
         let windowStart = calendar.date(byAdding: .day, value: -Self.spikeGuardWindowDays, to: todayStart)!
-        let recentMax = (schedule.sequence
+        // Só treinos do plano: a corrida livre tem a duração total, não os minutos correndo.
+        let recentMax = schedule.sequence
             .filter { $0.status == .completed && $0.date >= windowStart }
             .compactMap(\.session.runMinutes)
-            + schedule.extraRuns.filter { $0.date >= windowStart }.map(\.minutes))
             .max() ?? 0
         return Double(minutes) > Double(recentMax) * Self.spikeGuardRatio
     }

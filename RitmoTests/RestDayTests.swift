@@ -45,12 +45,43 @@ struct RestDayTests {
         #expect(try schedule(context).sessionToBringForward(to: day(2027, 1, 3), today: day(2027, 1, 3)) == nil)
     }
 
-    @Test func aMissedSessionYesterdayDoesNotBlockBringingForward() throws {
+    @Test func aMissedSessionComesBeforeTheNextOne() throws {
         let context = try makeContext()
+        // w05-s3 (sexta) não foi registrado; no sábado, ele é quem vem, não o de segunda.
+        try complete("w05-s2", on: day(2026, 12, 30), in: context)
+        let saturday = day(2027, 1, 2)
+        #expect(try schedule(context).sessionToBringForward(to: saturday, today: saturday)?.id == "w05-s3")
+    }
+
+    @Test func noBringingForwardWhenTheNextSessionIsTheDayAfter() throws {
+        let context = try makeContext()
+        // Terça: o perdido de segunda viria para terça, colado no de quarta.
         let tuesday = day(2026, 12, 29)
-        // w05-s1 (segunda) ficou pendente: não correu ontem.
-        let next = try schedule(context).sessionToBringForward(to: tuesday, today: tuesday)
-        #expect(next?.id == "w05-s2")
+        #expect(try schedule(context).sessionToBringForward(to: tuesday, today: tuesday) == nil)
+    }
+
+    @Test func noBringingForwardDuringPainRest() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.kneePain = 6
+        let current = try schedule(context)
+        try TrainingRecorder(context: context, schedule: current).complete(try #require(current.entry(id: "w05-s1")), report: report, now: day(2026, 12, 28))
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 28))
+        // Volta só na sexta 01/01: quarta e quinta continuam de descanso.
+        #expect(try schedule(context).sessionToBringForward(to: day(2026, 12, 30), today: day(2026, 12, 30)) == nil)
+    }
+
+    @Test func noBringingForwardWhileAPauseAwaitsConfirmation() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.kneePain = 6
+        try complete("w05-s1", on: day(2026, 12, 28), in: context)
+        try addExtra(on: day(2026, 12, 29), report: report, in: context)
+        try addExtra(on: day(2026, 12, 31), report: report, in: context)
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 31))
+        let result = try schedule(context)
+        #expect(result.adjustments.contains { $0.isAwaitingConfirmation })
+        #expect(result.sessionToBringForward(to: day(2027, 1, 10), today: day(2027, 1, 10)) == nil)
     }
 
     @Test func onlyTodayOrLaterAndOnlyOnRestDays() throws {
@@ -134,5 +165,33 @@ struct RestDayTests {
         try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 29))
         try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 29))
         #expect(try context.fetchCount(FetchDescriptor<PlanAdjustment>()) == 1)
+    }
+
+    @Test func freeRunPainReplacesAWeakerAdjustmentInsteadOfStacking() throws {
+        let context = try makeContext()
+        var moderate = RunReport.empty
+        moderate.anklePain = 4
+        let current = try schedule(context)
+        try TrainingRecorder(context: context, schedule: current).complete(try #require(current.entry(id: "w05-s1")), report: moderate, now: day(2026, 12, 28))
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 28))
+        try addExtra(on: day(2026, 12, 29), report: moderate, in: context)
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 29))
+
+        let active = try schedule(context).adjustments.filter(\.isActive)
+        #expect(active.count == 1)
+        #expect(active.first?.rule == .painRollback)
+    }
+
+    @Test func deletingAFreeRunUndoesItsPainAdjustment() throws {
+        let context = try makeContext()
+        try complete("w05-s1", on: day(2026, 12, 28), in: context)
+        var report = RunReport.empty
+        report.anklePain = 4
+        try addExtra(on: day(2026, 12, 29), report: report, in: context)
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: day(2026, 12, 29))
+        let current = try schedule(context)
+        try TrainingRecorder(context: context, schedule: current).removeExtraRun(id: try #require(current.extraRuns.first).id)
+        let remaining = try schedule(context).adjustments.filter(\.isActive)
+        #expect(remaining.isEmpty)
     }
 }

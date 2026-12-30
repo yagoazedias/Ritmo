@@ -205,7 +205,9 @@ struct ProgramSchedule {
 
     private static func resumeDate(for adjustment: AdjustmentSpec, after date: Date, today: Date, calendar: Calendar) -> Date? {
         guard adjustment.requiresConfirmation else { return adjustment.resumeDate }
-        let afterPause = calendar.date(byAdding: .day, value: minimumPainPauseDays, to: date)!
+        // `resumeDate` de uma pausa é o mínimo dela (numa corrida livre, 3 dias depois da corrida).
+        let afterPause = max(calendar.date(byAdding: .day, value: minimumPainPauseDays, to: date)!,
+                             adjustment.resumeDate ?? .distantPast)
         if let confirmedAt = adjustment.confirmedAt {
             return max(afterPause, calendar.startOfDay(for: confirmedAt))
         }
@@ -350,26 +352,35 @@ struct ProgramSchedule {
         Set(entries(inWeek: weekNumber).filter { $0.status == .completed }.map(\.session.id)).count
     }
 
-    /// Próximo treino pendente a partir de hoje (inclusive).
     func extraRuns(on day: Date) -> [ExtraRun] {
         extraRuns.filter { calendar.isDate($0.date, inSameDayAs: day) }
     }
 
-    /// Treino que dá para trazer para um dia de descanso: o próximo pendente depois dele.
-    /// Só hoje ou no futuro, sem outro treino no dia e com um dia de descanso antes e depois
-    /// (contando corridas livres).
+    /// Treino que dá para trazer para um dia de descanso: o primeiro ainda por fazer depois do último
+    /// treino com resultado, na ordem do programa (um treino perdido vem antes dos seguintes). Só hoje ou no futuro, sem outro treino
+    /// no dia, com um dia de descanso antes e depois (contando corridas livres) e nunca dentro do
+    /// descanso de uma dor ou de uma pausa esperando confirmação.
     func sessionToBringForward(to day: Date, today: Date) -> ScheduledSession? {
         let day = calendar.startOfDay(for: day)
         guard day >= calendar.startOfDay(for: today), entries(on: day).isEmpty,
+              !adjustments.contains(where: \.isAwaitingConfirmation),
               let tomorrow = calendar.date(byAdding: .day, value: 1, to: day),
-              let next = nextSession(today: tomorrow) else { return nil }
+              let next = sequence[(sequence.lastIndex { $0.status != .pending }.map { $0 + 1 } ?? 0)...]
+                .first(where: { $0.status == .pending && state(of: $0, today: today) != .skipped }),
+              !calendar.isDate(next.date, inSameDayAs: day) else { return nil }
+        // Descanso de dor: a primeira repetição de um recuo ou pausa ainda por fazer marca a volta.
+        let painRestEnd = adjustments
+            .filter { $0.isActive && ($0.rule == .painRollback || $0.rule == .painPause) }
+            .compactMap { adjustment in sequence.first { $0.adjustmentKey == adjustment.key && $0.status == .pending }?.plannedDate }
+            .max()
+        if let painRestEnd, day < painRestEnd { return nil }
         let yesterday = calendar.date(byAdding: .day, value: -1, to: day)!
         let todayStart = calendar.startOfDay(for: today)
         // Correu (ou vai correr) na véspera: treino concluído, corrida livre ou treino ainda por vir.
         let ranYesterday = entries(on: yesterday).contains {
             $0.status == .completed || ($0.status == .pending && $0.date >= todayStart)
         } || !extraRuns(on: yesterday).isEmpty
-        let afterNext = entries.first { $0.id != next.id && $0.status == .pending && $0.date >= next.date }
+        let afterNext = sequence.drop { $0.id != next.id }.dropFirst().first { $0.status == .pending }
         let tooCloseAfter = afterNext.map { $0.date <= tomorrow } ?? false
         guard !ranYesterday, !tooCloseAfter, extraRuns(on: day).isEmpty else { return nil }
         return next
