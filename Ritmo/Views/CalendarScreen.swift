@@ -22,6 +22,7 @@ struct CalendarScreen: View {
     @State private var celebration = 0
     @State private var showsToast = false
     @State private var reportRequest: ReportRequest?
+    @State private var extraRunRequest: ExtraRunRequest?
 
     private let calendar = Calendar.ritmo
 
@@ -99,7 +100,8 @@ struct CalendarScreen: View {
                             selectedDay = calendar.startOfDay(for: day)
                             displayedMonth = day
                         }
-                    }
+                    },
+                    onDayAction: { perform($0, on: selectedDay, schedule: schedule) }
                 )
                 .id(selectedDay)
                 .transition(.opacity.combined(with: .offset(y: 14)))
@@ -122,6 +124,12 @@ struct CalendarScreen: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(32)
+        }
+        .sheet(item: $extraRunRequest) { request in
+            ExtraRunSheet(request: request) { minutes, report in
+                saveExtraRun(on: request.day, minutes: minutes, report: report)
+            }
+            .presentationCornerRadius(32)
         }
         .sheet(item: $reportRequest) { request in
             RunReportSheet(request: request) { save($0, for: request) }
@@ -211,6 +219,33 @@ struct CalendarScreen: View {
             }
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")
+        }
+    }
+
+    private func perform(_ action: DayAction, on day: Date, schedule: ProgramSchedule) {
+        let recorder = TrainingRecorder(context: context, schedule: schedule)
+        do {
+            switch action {
+            case .bringForward:
+                try recorder.bringForward(to: day)
+            case .addExtraRun:
+                extraRunRequest = ExtraRunRequest(day: day)
+            case .removeExtraRun(let id):
+                try recorder.removeExtraRun(id: id)
+                try PlanAdaptationService(context: context, plan: plan).run()
+            }
+        } catch {
+            assertionFailure("Falha ao registrar: \(error)")
+        }
+    }
+
+    private func saveExtraRun(on day: Date, minutes: Int, report: RunReport) {
+        let schedule = ProgramSchedule(plan: plan, records: records, adjustments: adjustments)
+        do {
+            try TrainingRecorder(context: context, schedule: schedule).addExtraRun(on: day, minutes: minutes, report: report)
+            try PlanAdaptationService(context: context, plan: plan).run()
+        } catch {
+            assertionFailure("Falha ao registrar corrida livre: \(error)")
         }
     }
 
