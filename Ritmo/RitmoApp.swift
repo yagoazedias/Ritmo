@@ -3,11 +3,25 @@ import SwiftUI
 
 @main
 struct RitmoApp: App {
+    private let container: ModelContainer
+
+    init() {
+        do {
+            container = try ModelContainer(for: TrainingRecord.self, PlanAdjustment.self)
+        } catch {
+            fatalError("Não foi possível abrir os dados do Ritmo: \(error)")
+        }
+        // Nos testes o app só hospeda a suíte: sem conversa com o relógio.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            PhoneWatchBridge.shared.start(container: container)
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
         }
-        .modelContainer(for: [TrainingRecord.self, PlanAdjustment.self])
+        .modelContainer(container)
     }
 }
 
