@@ -142,7 +142,7 @@ struct CalendarScreen: View {
         .sensoryFeedback(.selection, trigger: selectedDay)
         .sensoryFeedback(trigger: ResultSummary(records)) { old, new in
             if new.completed > old.completed { return .success }
-            if new.skipped > old.skipped { return .impact(weight: .light) }
+            if new.skipped > old.skipped || new.movedLater > old.movedLater { return .impact(weight: .light) }
             return nil
         }
     }
@@ -201,7 +201,7 @@ struct CalendarScreen: View {
             case .complete:
                 reportRequest = ReportRequest(entry: entry, purpose: .complete)
             case .skip:
-                reportRequest = ReportRequest(entry: entry, purpose: .skip)
+                reportRequest = ReportRequest(entry: entry, purpose: .skip, canMoveToNextDay: schedule.canPostpone(entry, today: .now))
             case .editReport:
                 reportRequest = ReportRequest(entry: entry, purpose: .edit)
             case .remove:
@@ -277,10 +277,13 @@ struct SessionSelection: Identifiable {
 private struct ResultSummary: Equatable {
     let completed: Int
     let skipped: Int
+    /// Soma das datas dos treinos remarcados: cresce quando um treino vai para mais tarde.
+    let movedLater: TimeInterval
 
     init(_ records: [TrainingRecord]) {
         completed = records.filter { $0.status == .completed }.count
         skipped = records.filter { $0.status == .skipped }.count
+        movedLater = records.filter { $0.status == .pending }.reduce(0) { $0 + $1.scheduledDate.timeIntervalSinceReferenceDate }
     }
 }
 

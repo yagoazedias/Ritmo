@@ -214,7 +214,7 @@ struct ProgramSchedule {
         entry.status == .pending && state(of: entry, today: today) != .skipped
     }
 
-    /// Dia para onde "Adiar" leva o treino: o dia seguinte ao dele, ou hoje se ele já passou,
+    /// Dia para onde o treino vai ao ser remarcado: o dia seguinte ao dele, ou hoje se ele já passou,
     /// pulando dias que já têm outro treino registrado.
     func postponeDate(for entry: ScheduledSession, today: Date) -> Date {
         let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: entry.date))!
@@ -225,15 +225,11 @@ struct ProgramSchedule {
         return target
     }
 
-    /// "Adiar para amanhã", "Passar para hoje" ou "Adiar para qui., 31 dez.".
-    func postponeTitle(for entry: ScheduledSession, today: Date) -> String {
-        let target = postponeDate(for: entry, today: today)
-        if calendar.isDate(target, inSameDayAs: today) { return "Passar para hoje" }
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: today)),
-           calendar.isDate(target, inSameDayAs: tomorrow) {
-            return "Adiar para amanhã"
-        }
-        return "Adiar para \(target.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(.ptBR)))"
+    /// O que "Não fiz" faz com este treino: `true` remarca para o dia seguinte; `false` registra
+    /// como não feito (dor que pede descanso, ou treino que não pode mais ser remarcado).
+    /// Usado pelo `TrainingRecorder` e pelo texto do botão da ficha, para os dois concordarem.
+    func notDoneMovesToNextDay(_ entry: ScheduledSession, report: RunReport, today: Date) -> Bool {
+        !report.needsPainRest && canPostpone(entry, today: today)
     }
 
     func entry(id: String) -> ScheduledSession? {

@@ -126,6 +126,7 @@ struct SessionCard: View {
                 if !isFuture {
                     Button("Não fiz") { onAction(.skip) }
                         .buttonStyle(SoftButtonStyle())
+                        .accessibilityHint(schedule.canPostpone(entry, today: today) ? "Sem dor forte, passa o treino para o próximo dia" : "")
                 }
             }
             Button("Mais opções", systemImage: "ellipsis", action: onMore)

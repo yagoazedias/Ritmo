@@ -81,7 +81,7 @@ struct SessionSheet: View {
             case .complete:
                 reportRequest = ReportRequest(entry: entry, purpose: .complete)
             case .skip:
-                reportRequest = ReportRequest(entry: entry, purpose: .skip)
+                reportRequest = ReportRequest(entry: entry, purpose: .skip, canMoveToNextDay: schedule.canPostpone(entry, today: .now))
             case .editReport:
                 reportRequest = ReportRequest(entry: entry, purpose: .edit)
             case .remove:
@@ -147,13 +147,13 @@ struct SessionDetailView: View {
                 .buttonStyle(SunButtonStyle())
                 .disabled(isFuture || entry.status == .completed)
 
-
                 Button { onAction(.skip) } label: {
                     Label("Não realizei o treino", systemImage: "xmark")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SoftButtonStyle(foreground: Palette.missedText, background: Palette.missedSoft, fullWidth: true))
-                .disabled(isFuture || entry.status == .skipped)
+                .disabled(isFuture || entry.status != .pending)
+                .accessibilityHint(schedule.canPostpone(entry, today: today) ? "Sem dor forte, passa o treino para o próximo dia" : "")
 
                 Button("Remover registro", role: .destructive) { onAction(.remove) }
                     .font(.subheadline.weight(.semibold))
