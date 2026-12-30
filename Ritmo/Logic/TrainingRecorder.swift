@@ -87,6 +87,35 @@ struct TrainingRecorder {
         try context.save()
     }
 
+    /// Corrida livre: fica fora do plano, mas a dor e os dias sem treinar contam nos ajustes.
+    @discardableResult
+    func addExtraRun(on day: Date, minutes: Int, report: RunReport, now: Date = .now) throws -> String {
+        let record = TrainingRecord(
+            sessionId: TrainingRecord.extraRunPrefix + UUID().uuidString,
+            scheduledDate: schedule.calendar.startOfDay(for: day),
+            completedDate: now,
+            status: .completed,
+            updatedAt: now
+        )
+        record.report = report
+        record.durationMinutes = minutes
+        context.insert(record)
+        try context.save()
+        return record.sessionId
+    }
+
+    func removeExtraRun(id: String) throws {
+        guard id.hasPrefix(TrainingRecord.extraRunPrefix), let record = existingRecord(for: id) else { return }
+        context.delete(record)
+        try context.save()
+    }
+
+    /// Traz o próximo treino para um dia de descanso.
+    func bringForward(to day: Date, now: Date = .now) throws {
+        guard let next = schedule.sessionToBringForward(to: day, today: now) else { return }
+        try reschedule(next, to: day, now: now)
+    }
+
     private func setResult(_ status: TrainingStatus, for entry: ScheduledSession, report: RunReport, now: Date) throws {
         guard schedule.canRecordResult(for: entry, today: now) else { throw RecordError.futureSession }
         let record = existingRecord(for: entry.id) ?? insertRecord(for: entry)

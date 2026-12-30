@@ -142,7 +142,7 @@ struct RunReportSheet: View {
 
 /// Escala 1–10 em slider. O mascote aparece no primeiro toque e reage a cada nível;
 /// "Limpar" volta para sem registro.
-private struct EffortSlider: View {
+struct EffortSlider: View {
     @Binding var value: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -223,7 +223,7 @@ private struct EffortSlider: View {
 
 /// Dois botões ilustrados (tornozelo e joelho). Marcado, o local "se machuca" na ilustração
 /// e aparece a escala 0–10 logo abaixo.
-private struct PainSelector: View {
+struct PainSelector: View {
     @Binding var ankle: Int?
     @Binding var knee: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -325,7 +325,7 @@ private enum PainColor {
     }
 }
 
-private struct ConditionToggle: View {
+struct ConditionToggle: View {
     let title: String
     let systemImage: String
     @Binding var isOn: Bool

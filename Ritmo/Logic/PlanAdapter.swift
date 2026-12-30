@@ -36,7 +36,7 @@ struct PlanAdapter {
     func evaluate() -> Decision? {
         // Pausa aguardando confirmação: nada mais muda até o usuário dizer que está sem dor.
         if schedule.adjustments.contains(where: \.isAwaitingConfirmation) { return nil }
-        let candidates = [painDecision(), missedDecision(), effortDecision()].compactMap { $0 }
+        let candidates = [painDecision(), extraRunPainDecision(), missedDecision(), effortDecision()].compactMap { $0 }
         return candidates.max { Self.severity($0.adjustment.rule) < Self.severity($1.adjustment.rule) }
     }
 
@@ -80,6 +80,8 @@ struct PlanAdapter {
         let hadRecentSeverePain = schedule.sequence.contains {
             $0.id != latest.id && $0.status != .pending && $0.date >= windowStart && $0.date <= latest.date
                 && Self.isSevere($0.report)
+        } || schedule.extraRuns.contains {
+            $0.date >= windowStart && $0.date <= latest.date && Self.isSevere($0.report)
         }
         let fromWeek = max(1, latest.week.weekNumber - 1)
         let repeats = sessions(fromWeek: fromWeek, throughWeek: latest.week.weekNumber - 1)
@@ -119,18 +121,84 @@ struct PlanAdapter {
         return ProgramSchedule.nextTrainingDay(onOrAfter: max(earliest, today), calendar: calendar)
     }
 
+    // MARK: Dor numa corrida livre
+
+    /// Dor registrada numa corrida livre, mais recente que o último resultado do plano. Como ela
+    /// não é um treino do plano, o ajuste entra depois do último treino já usado: com dor moderada
+    /// o próximo treino repete esse; com dor forte, recua uma semana depois do descanso; a segunda
+    /// dor forte em 14 dias pausa o plano.
+    private func extraRunPainDecision() -> Decision? {
+        guard let run = schedule.extraRuns.last(where: { $0.date <= todayStart }),
+              let pain = run.report.maxPain, pain >= Self.holdPain.lowerBound,
+              run.date >= (latestResult?.date ?? .distantPast),
+              let anchor = lastConsumed else { return nil }
+        let report = run.report
+        let knee = report.kneePain ?? 0
+        let location = knee >= (report.anklePain ?? 0) ? "no joelho" : "no tornozelo"
+        let painText = "Dor de \(pain)/10 \(location) na corrida livre"
+        let windowStart = calendar.date(byAdding: .day, value: -Self.pauseWindowDays, to: run.date)!
+        let painsInWindow = schedule.sequence
+            .filter { $0.status != .pending && $0.date >= windowStart && $0.date <= run.date }
+            .map(\.report)
+            + schedule.extraRuns.filter { $0.id != run.id && $0.date >= windowStart && $0.date <= run.date }.map(\.report)
+        let moderateBefore = painsInWindow.contains { Self.holdPain.contains($0.maxPain ?? 0) }
+        let severeBefore = painsInWindow.contains { Self.isSevere($0) }
+
+        let rule: AdjustmentSpec.Rule
+        let reason: String
+        var repeats = [anchor.session.id]
+        var resume = todayStart
+        if Self.isSevere(report) || moderateBefore {
+            let fromWeek = max(1, anchor.week.weekNumber - 1)
+            repeats = sessions(fromWeek: fromWeek, throughWeek: anchor.week.weekNumber - 1)
+                + anchor.week.sessions.filter { $0.sessionNumber <= anchor.session.sessionNumber }.map(\.id)
+            if severeBefore && Self.isSevere(report) {
+                rule = .painPause
+                reason = "\(painText), a segunda dor forte em \(Self.pauseWindowDays) dias. O plano está pausado: "
+                    + "procure um profissional de saúde antes de voltar a correr."
+            } else {
+                rule = .painRollback
+                resume = Self.painResumeDate(after: run.date, today: todayStart, calendar: calendar)
+                let resumeText = resume.formatted(.dateTime.weekday(.wide).day().locale(.ptBR))
+                reason = "\(painText): pausa de \(Self.painRestDays) dias, de volta na \(resumeText) pela Semana \(fromWeek)."
+            }
+        } else {
+            rule = .painHold
+            reason = "\(painText): o próximo treino repete o último, sem avançar no plano."
+        }
+        let trigger = "pain:\(run.id):\(rule.rawValue)"
+        guard !schedule.adjustments.contains(where: { $0.triggerKey == trigger }),
+              !schedule.adjustments.contains(where: {
+                  $0.isActive && $0.insertAfterKey == anchor.id && Self.severity($0.rule) >= Self.severity(rule)
+              })
+        else { return nil }
+        return Decision(adjustment: spec(
+            rule: rule,
+            trigger: trigger,
+            reason: reason,
+            after: anchor.id,
+            repeating: repeats,
+            resume: resume,
+            requiresConfirmation: rule == .painPause
+        ))
+    }
+
     // MARK: Faltas
 
     private func missedDecision() -> Decision? {
         guard let firstWeek = schedule.plan.weeks.first else { return nil }
         let lastCompleted = schedule.sequence.last { $0.status == .completed }
-        let referenceDate = lastCompleted?.date ?? calendar.date(byAdding: .day, value: -1, to: schedule.startDate)!
+        // Uma corrida livre também é treino: conta como o último dia em que correu.
+        let lastExtra = schedule.extraRuns.last { $0.date <= todayStart }
+        let planReference = lastCompleted?.date ?? calendar.date(byAdding: .day, value: -1, to: schedule.startDate)!
+        let referenceDate = max(planReference, lastExtra?.date ?? .distantPast)
         // Descanso imposto por dor não conta como falta. Vem do registro de dor (um fato), não do
         // ajuste, para continuar valendo se o ajuste for substituído. A espera pela confirmação
         // da pausa conta: depois de muito tempo parado, a retomada recua como em qualquer falta.
-        let lastSeverePain = schedule.sequence.last { $0.status != .pending && Self.isSevere($0.report) }
-        let painRestEnd = lastSeverePain.map {
-            Self.painResumeDate(after: $0.date, today: .distantPast, calendar: calendar)
+        let lastSeverePainDate = (schedule.sequence.filter { $0.status != .pending && Self.isSevere($0.report) }.map(\.date)
+            + schedule.extraRuns.filter { Self.isSevere($0.report) }.map(\.date)).max()
+        let painRestEnd = lastSeverePainDate.map {
+            Self.painResumeDate(after: $0, today: .distantPast, calendar: calendar)
         }
         let since = max(referenceDate, painRestEnd.map { calendar.date(byAdding: .day, value: -1, to: $0)! } ?? .distantPast)
         let daysOff = (calendar.dateComponents([.day], from: since, to: todayStart).day ?? 0) - 1
@@ -165,7 +233,8 @@ struct PlanAdapter {
         fromWeek = min(fromWeek, supersededPainWeeks.min() ?? fromWeek)
         while fromWeek > 1, violatesSpikeGuard(firstSessionOf: fromWeek) { fromWeek -= 1 }
 
-        let trigger = "missed:\(lastCompleted?.id ?? "start"):\(bucket)"
+        let referenceId = (lastExtra.map { $0.date > planReference } ?? false) ? lastExtra!.id : (lastCompleted?.id ?? "start")
+        let trigger = "missed:\(referenceId):\(bucket)"
         guard !schedule.adjustments.contains(where: { $0.triggerKey == trigger }) else { return nil }
         let what = fromWeek == week.weekNumber
             ? "repetindo a Semana \(fromWeek)"
@@ -200,9 +269,10 @@ struct PlanAdapter {
         guard let session = schedule.plan.weeks.first(where: { $0.weekNumber == weekNumber })?.sessions.first,
               let minutes = session.runMinutes else { return false }
         let windowStart = calendar.date(byAdding: .day, value: -Self.spikeGuardWindowDays, to: todayStart)!
-        let recentMax = schedule.sequence
+        let recentMax = (schedule.sequence
             .filter { $0.status == .completed && $0.date >= windowStart }
             .compactMap(\.session.runMinutes)
+            + schedule.extraRuns.filter { $0.date >= windowStart }.map(\.minutes))
             .max() ?? 0
         return Double(minutes) > Double(recentMax) * Self.spikeGuardRatio
     }

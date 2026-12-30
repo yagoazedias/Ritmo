@@ -1,7 +1,15 @@
 import SwiftUI
 
+/// Ações de um dia sem treino do plano (ou com corridas livres).
+enum DayAction {
+    /// Traz o próximo treino do plano para este dia de descanso.
+    case bringForward
+    case addExtraRun
+    case removeExtraRun(String)
+}
+
 /// Cartão do dia escolhido no calendário: os treinos do dia com as ações principais,
-/// ou o descanso com o próximo treino.
+/// ou o descanso com o próximo treino; e as corridas livres do dia.
 struct DayDetailCard: View {
     let day: Date
     let schedule: ProgramSchedule
@@ -10,13 +18,14 @@ struct DayDetailCard: View {
     let onAction: (ScheduledSession, SessionAction) -> Void
     let onMore: (ScheduledSession) -> Void
     let onSelectDay: (Date) -> Void
+    var onDayAction: (DayAction) -> Void = { _ in }
 
     var body: some View {
         let entries = schedule.entries(on: day)
-        if entries.isEmpty {
-            RestCard(day: day, schedule: schedule, onSelectDay: onSelectDay)
-        } else {
-            VStack(spacing: 16) {
+        VStack(spacing: 16) {
+            if entries.isEmpty {
+                RestCard(day: day, schedule: schedule, today: today, onSelectDay: onSelectDay, onDayAction: onDayAction)
+            } else {
                 ForEach(entries) { entry in
                     SessionCard(
                         entry: entry,
@@ -27,6 +36,9 @@ struct DayDetailCard: View {
                         onMore: { onMore(entry) }
                     )
                 }
+            }
+            ForEach(schedule.extraRuns(on: day)) { run in
+                ExtraRunCard(run: run) { onDayAction(.removeExtraRun(run.id)) }
             }
         }
     }
@@ -183,7 +195,9 @@ struct Chip: View {
 private struct RestCard: View {
     let day: Date
     let schedule: ProgramSchedule
+    let today: Date
     let onSelectDay: (Date) -> Void
+    let onDayAction: (DayAction) -> Void
 
     var body: some View {
         let next = nextSession
@@ -206,6 +220,28 @@ private struct RestCard: View {
             }
             .accessibilityElement(children: .combine)
 
+            if schedule.sessionToBringForward(to: day, today: today) != nil {
+                Button {
+                    onDayAction(.bringForward)
+                } label: {
+                    Label(isToday ? "Treinar hoje" : "Treinar neste dia", systemImage: "figure.run")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SunButtonStyle())
+                .accessibilityHint("Traz o próximo treino do plano para este dia")
+            }
+
+            if canLogExtraRun {
+                Button {
+                    onDayAction(.addExtraRun)
+                } label: {
+                    Label("Registrar corrida livre", systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SoftButtonStyle(foreground: Palette.ink, fullWidth: true))
+                .accessibilityHint("Uma corrida fora do plano, com duração, esforço e dor")
+            }
+
             if let next {
                 Button("Ver próximo treino") { onSelectDay(next.date) }
                     .buttonStyle(SoftButtonStyle(foreground: Palette.ink, fullWidth: true))
@@ -217,6 +253,12 @@ private struct RestCard: View {
     }
 
     private var isInProgram: Bool { schedule.weekNumber(containing: day) != nil }
+    private var isToday: Bool { schedule.calendar.isDate(day, inSameDayAs: today) }
+    /// Corrida já feita: hoje ou antes, a partir do início do programa, uma por dia.
+    private var canLogExtraRun: Bool {
+        day <= schedule.calendar.startOfDay(for: today) && day >= schedule.startDate
+            && schedule.extraRuns(on: day).isEmpty
+    }
 
     private var nextSession: ScheduledSession? {
         let calendar = schedule.calendar

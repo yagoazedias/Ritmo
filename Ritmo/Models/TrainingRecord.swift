@@ -24,6 +24,8 @@ final class TrainingRecord {
     var kneePain: Int?
     var hadRain: Bool?
     var hadExcessiveHeat: Bool?
+    /// Só para corridas livres (fora do plano): quantos minutos durou.
+    var durationMinutes: Int?
 
     init(
         id: UUID = UUID(),
@@ -43,6 +45,10 @@ final class TrainingRecord {
 }
 
 extension TrainingRecord {
+    /// Corridas livres usam um `sessionId` próprio, que nunca coincide com um treino do plano.
+    static let extraRunPrefix = "extra-"
+    var isExtraRun: Bool { sessionId.hasPrefix(Self.extraRunPrefix) }
+
     var report: RunReport {
         get {
             RunReport(
