@@ -1,6 +1,6 @@
 # Ritmo
 
-[![Tests](https://github.com/yagoazedias/Ritmo/actions/workflows/tests.yml/badge.svg?branch=develop)](https://github.com/yagoazedias/Ritmo/actions/workflows/tests.yml)
+[![Tests](https://github.com/yagoazedias/Ritmo/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/yagoazedias/Ritmo/actions/workflows/tests.yml)
 
 App iOS para acompanhar um plano de treino de corrida, semana a semana: do primeiro trote até correr **5 km a 13 km/h** em 24 semanas.
 
