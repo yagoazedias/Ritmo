@@ -91,6 +91,20 @@ struct SessionCard: View {
 
             actions
 
+            if schedule.canPostpone(entry, today: today) {
+                Button {
+                    onAction(.postpone)
+                } label: {
+                    Label(schedule.postponeTitle(for: entry, today: today), systemImage: "arrow.turn.down.right")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Palette.accentText)
+                .accessibilityHint(PostponeNote.text)
+            }
+
             if isFuture {
                 Text("Treinos futuros não podem ser registrados.")
                     .font(.footnote)
