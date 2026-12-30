@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import Ritmo
 
-/// "Adiar treino": o treino vai para o dia seguinte e os próximos se reorganizam sozinhos.
+/// "Não fiz" sem dor: o treino vai para o dia seguinte e os próximos se reorganizam sozinhos.
 @MainActor
 struct PostponeTests {
     /// Segunda-feira 28/12: w05-s1 hoje, w05-s2 qua 30/12, w05-s3 sex 01/01, w06-s1 seg 04/01.
@@ -150,13 +150,6 @@ struct PostponeTests {
         #expect(try schedule(context).entry(id: "w05-s1")?.date == day(2026, 12, 30))
     }
 
-    @Test func postponeTitles() throws {
-        let schedule = ProgramSchedule(plan: .bundled, records: [])
-        #expect(schedule.postponeTitle(for: try #require(schedule.entry(id: "w05-s1")), today: today) == "Adiar para amanhã")
-        #expect(schedule.postponeTitle(for: try #require(schedule.entry(id: "w04-s3")), today: today) == "Passar para hoje")
-        #expect(schedule.postponeTitle(for: try #require(schedule.entry(id: "w05-s2")), today: today).hasPrefix("Adiar para qui"))
-    }
-
     @Test func postponingTheLastSessionMovesOnlyIt() throws {
         let context = try makeContext()
         let last = try #require(try schedule(context).sequence.last)
@@ -177,5 +170,80 @@ struct PostponeTests {
         let result = try schedule(context)
         #expect(result.entry(id: "w05-s3")?.date == today)
         #expect(result.entry(id: "w05-s3")?.status == .completed)
+    }
+
+    // MARK: "Não fiz"
+
+    private func markNotDone(_ id: String, _ report: RunReport = .empty, in context: ModelContext) throws {
+        let current = try schedule(context)
+        try TrainingRecorder(context: context, schedule: current).markNotDone(try #require(current.entry(id: id)), report: report, now: today)
+    }
+
+    @Test func notDoneWithoutPainMovesTheSessionToTheNextDay() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.anklePain = 2
+        try markNotDone("w05-s1", report, in: context)
+
+        let result = try schedule(context)
+        #expect(result.entry(id: "w05-s1")?.status == .pending)
+        #expect(result.entry(id: "w05-s1")?.date == day(2026, 12, 29))
+        #expect(result.entry(id: "w05-s2")?.date == day(2027, 1, 1))
+    }
+
+    @Test func notDoneOnAMissedSessionBringsItToToday() throws {
+        let context = try makeContext()
+        try markNotDone("w04-s3", in: context)
+        #expect(try schedule(context).entry(id: "w04-s3")?.date == today)
+    }
+
+    @Test func notDoneWithPainStaysSkippedForThePainRules() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.anklePain = 4
+        try markNotDone("w05-s1", report, in: context)
+
+        let entry = try #require(try schedule(context).entry(id: "w05-s1"))
+        #expect(entry.status == .skipped)
+        #expect(entry.report.anklePain == 4)
+        #expect(entry.date == today)
+    }
+
+    @Test func notDoneWithKneePainStaysSkipped() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.kneePain = 3
+        try markNotDone("w05-s1", report, in: context)
+        #expect(try schedule(context).entry(id: "w05-s1")?.status == .skipped)
+    }
+
+    @Test func notDoneWithAnklePainThreeStaysSkipped() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.anklePain = 3
+        try markNotDone("w05-s1", report, in: context)
+        #expect(try schedule(context).entry(id: "w05-s1")?.status == .skipped)
+    }
+
+    @Test func notDoneFallsBackToSkipWhenTheSessionCannotMove() throws {
+        let context = try makeContext()
+        let later = day(2027, 1, 20)
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: later)
+        let current = try schedule(context)
+        let replaced = try #require(current.entries.first { $0.status == .pending && current.state(of: $0, today: later) == .skipped })
+        #expect(!current.notDoneMovesToNextDay(replaced, report: .empty, today: later))
+        try TrainingRecorder(context: context, schedule: current).markNotDone(replaced, now: later)
+        #expect(try schedule(context).entry(id: replaced.id)?.status == .skipped)
+    }
+
+    @Test func notDoneWithPainTriggersThePainAdjustment() throws {
+        let context = try makeContext()
+        var report = RunReport.empty
+        report.anklePain = 4
+        try markNotDone("w05-s1", report, in: context)
+        try PlanAdaptationService(context: context, plan: .bundled).run(today: today)
+        let adjustments = try context.fetch(FetchDescriptor<PlanAdjustment>())
+        let holds = adjustments.filter { $0.ruleRaw == AdjustmentSpec.Rule.painHold.rawValue }
+        #expect(!holds.isEmpty)
     }
 }

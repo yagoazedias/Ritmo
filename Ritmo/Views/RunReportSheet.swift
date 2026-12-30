@@ -6,6 +6,8 @@ struct ReportRequest: Identifiable {
 
     let entry: ScheduledSession
     let purpose: Purpose
+    /// Para "Não fiz": se, sem dor que peça descanso, o treino pode ser remarcado.
+    var canMoveToNextDay = false
 
     var id: String { entry.id }
 
@@ -106,7 +108,10 @@ struct RunReportSheet: View {
         let base = "Semana \(entry.week.weekNumber) • Treino \(entry.session.sessionNumber)"
         switch request.purpose {
         case .complete: return "\(base). Tudo é opcional: registre o que for útil."
-        case .skip: return "\(base). Se foi por dor ou pelo clima, marque aqui. É opcional."
+        case .skip:
+            return request.canMoveToNextDay
+                ? "\(base). Sem dor forte, o treino passa para o próximo dia e os seguintes se reorganizam. Com dor a partir de 3, o plano se ajusta para você descansar."
+                : "\(base). Se foi por dor ou pelo clima, marque aqui. É opcional."
         case .edit: return base
         }
     }
@@ -114,7 +119,7 @@ struct RunReportSheet: View {
     private var saveTitle: String {
         switch request.purpose {
         case .complete: "Concluir treino"
-        case .skip: "Marcar como não feito"
+        case .skip: request.canMoveToNextDay && !report.needsPainRest ? "Remarcar treino" : "Marcar como não feito"
         case .edit: "Salvar"
         }
     }

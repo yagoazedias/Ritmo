@@ -6,8 +6,6 @@ enum SessionAction {
     case skip
     case remove
     case reschedule(Date)
-    /// Falta avisada: passa o treino para o dia seguinte e reorganiza os próximos.
-    case postpone
     /// Abre a folha para registrar ou editar o que aconteceu no treino.
     case editReport
 }
@@ -66,7 +64,7 @@ struct SessionSheet: View {
         do {
             switch request.purpose {
             case .complete: try recorder.complete(request.entry, report: report)
-            case .skip: try recorder.skip(request.entry, report: report)
+            case .skip: try recorder.markNotDone(request.entry, report: report)
             case .edit: try recorder.updateReport(report, for: request.entry)
             }
             try PlanAdaptationService(context: context, plan: plan).run()
@@ -83,15 +81,13 @@ struct SessionSheet: View {
             case .complete:
                 reportRequest = ReportRequest(entry: entry, purpose: .complete)
             case .skip:
-                reportRequest = ReportRequest(entry: entry, purpose: .skip)
+                reportRequest = ReportRequest(entry: entry, purpose: .skip, canMoveToNextDay: schedule.canPostpone(entry, today: .now))
             case .editReport:
                 reportRequest = ReportRequest(entry: entry, purpose: .edit)
             case .remove:
                 try recorder.removeRecord(for: entry)
             case .reschedule(let date):
                 try recorder.reschedule(entry, to: date)
-            case .postpone:
-                try recorder.postpone(entry)
             }
         } catch {
             assertionFailure("Falha ao registrar treino: \(error)")
@@ -151,21 +147,13 @@ struct SessionDetailView: View {
                 .buttonStyle(SunButtonStyle())
                 .disabled(isFuture || entry.status == .completed)
 
-                if schedule.canPostpone(entry, today: today) {
-                    Button { onAction(.postpone) } label: {
-                        Label(schedule.postponeTitle(for: entry, today: today), systemImage: "arrow.turn.down.right")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(SoftButtonStyle(foreground: Palette.ink, fullWidth: true))
-                    .accessibilityHint(PostponeNote.text)
-                }
-
                 Button { onAction(.skip) } label: {
                     Label("Não realizei o treino", systemImage: "xmark")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(SoftButtonStyle(foreground: Palette.missedText, background: Palette.missedSoft, fullWidth: true))
-                .disabled(isFuture || entry.status == .skipped)
+                .disabled(isFuture || entry.status != .pending)
+                .accessibilityHint(schedule.canPostpone(entry, today: today) ? "Sem dor forte, passa o treino para o próximo dia" : "")
 
                 Button("Remover registro", role: .destructive) { onAction(.remove) }
                     .font(.subheadline.weight(.semibold))
@@ -177,9 +165,6 @@ struct SessionDetailView: View {
                     Text("Treinos futuros não podem ser registrados.")
                         .font(.footnote)
                         .foregroundStyle(Palette.mutedInk)
-                }
-                if schedule.canPostpone(entry, today: today) {
-                    PostponeNote()
                 }
             }
 
@@ -222,15 +207,3 @@ struct SessionDetailView: View {
         .environment(\.locale, .ptBR)
 }
 
-/// Explica o que acontece com o resto do plano quando um treino é adiado.
-struct PostponeNote: View {
-    static let text = "Os próximos treinos se reorganizam sozinhos, sempre com um dia de descanso entre eles."
-
-    var body: some View {
-        Text(Self.text)
-            .font(.footnote)
-            .foregroundStyle(Palette.mutedInk)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-    }
-}

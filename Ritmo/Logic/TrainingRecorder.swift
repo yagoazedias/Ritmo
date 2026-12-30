@@ -63,7 +63,18 @@ struct TrainingRecorder {
         try context.save()
     }
 
-    /// Falta avisada: o treino passa para o dia seguinte, sem resultado, e os treinos depois dele
+    /// "Não fiz". Sem dor relevante, o treino passa para o dia seguinte (ou hoje, se já passou) e
+    /// os próximos se reorganizam. Com dor, fica registrado como não feito: as regras de dor do
+    /// `PlanAdapter` remarcam o plano com descanso, e adiar furaria esse descanso.
+    func markNotDone(_ entry: ScheduledSession, report: RunReport = .empty, now: Date = .now) throws {
+        if schedule.notDoneMovesToNextDay(entry, report: report, today: now) {
+            try postpone(entry, now: now)
+        } else {
+            try skip(entry, report: report, now: now)
+        }
+    }
+
+    /// Remarca para o dia seguinte: o treino passa para o dia seguinte, sem resultado, e os treinos depois dele
     /// se reorganizam sozinhos (ver `ProgramSchedule`).
     func postpone(_ entry: ScheduledSession, now: Date = .now) throws {
         guard schedule.canPostpone(entry, today: now) else { return }
@@ -97,4 +108,9 @@ struct TrainingRecorder {
         context.insert(record)
         return record
     }
+}
+
+extension RunReport {
+    /// Dor que aciona as regras de dor do plano (a partir de 3, joelho ou tornozelo).
+    var needsPainRest: Bool { (maxPain ?? 0) >= PlanAdapter.holdPain.lowerBound }
 }
